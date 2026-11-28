@@ -8,11 +8,21 @@ const VALID_CHANNELS = new Set([
   'ticks',
   'candles',
   'signals',
+  'market_alerts',
   'paper_updates',
   'live_updates',
+  'price_alerts',
+  'orders',
+  'positions',
 ]);
 
-const PRIVATE_CHANNELS = new Set(['paper_updates', 'live_updates']);
+const PRIVATE_CHANNELS = new Set([
+  'paper_updates',
+  'live_updates',
+  'price_alerts',
+  'orders',
+  'positions',
+]);
 
 const ClientMessageSchema = z.object({
   action: z.enum(['subscribe', 'unsubscribe']),

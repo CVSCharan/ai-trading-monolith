@@ -2,12 +2,13 @@
 // WatchlistPanel (S8-001: DB-backed Custom Watchlist)
 // ============================================
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Bell, Bookmark, Plus, Search, Trash2, TrendingUp } from 'lucide-react';
+import { Bell, Bookmark, Plus, Search, Trash2, TrendingUp, X } from 'lucide-react';
 import { Select } from './ui/select';
 import { useAuth } from '../context/AuthContext';
+import { useWebSocket } from '../hooks/useWebSocket';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
@@ -48,6 +49,14 @@ export function WatchlistPanel() {
   const [alertCond, setAlertCond] = useState<'ABOVE' | 'BELOW'>('ABOVE');
   const [alertPrice, setAlertPrice] = useState('');
   const [showAlertForm, setShowAlertForm] = useState(false);
+  const [triggeredAlert, setTriggeredAlert] = useState<{
+    symbol: string;
+    currentPrice: number;
+    targetPrice: number;
+    condition: string;
+  } | null>(null);
+
+  const { events: wsEvents } = useWebSocket(['price_alerts']);
 
   const { data: alertsData, refetch: refetchAlerts } = useQuery<{
     items: Array<{ id: string; symbol: string; condition: string; targetPrice: string }>;
@@ -55,6 +64,22 @@ export function WatchlistPanel() {
     queryKey: ['price-alerts'],
     queryFn: () => fetchJson('/api/alerts', { credentials: 'include' }),
   });
+
+  useEffect(() => {
+    const alertEvent = wsEvents.find((e) => e.channel === 'price_alerts');
+    if (alertEvent && alertEvent.data) {
+      const data = alertEvent.data as {
+        symbol: string;
+        currentPrice: number;
+        targetPrice: number;
+        condition: string;
+      };
+      setTriggeredAlert(data);
+      void refetchAlerts();
+      const timer = setTimeout(() => setTriggeredAlert(null), 10_000);
+      return () => clearTimeout(timer);
+    }
+  }, [wsEvents, refetchAlerts]);
 
   const createAlertMutation = useMutation({
     mutationFn: () =>
@@ -200,6 +225,24 @@ export function WatchlistPanel() {
             >
               Save Alert
             </Button>
+          </div>
+        )}
+        {triggeredAlert && (
+          <div className="flex items-center justify-between rounded-lg border border-emerald-500/40 bg-emerald-950/70 px-3 py-2 text-xs text-emerald-200 animate-in fade-in slide-in-from-top-1">
+            <div className="flex items-center gap-2">
+              <Bell className="h-4 w-4 text-emerald-400 shrink-0 animate-bounce" />
+              <span>
+                <strong className="font-semibold text-emerald-300">Price Target Hit:</strong> {triggeredAlert.symbol} reached ₹{triggeredAlert.currentPrice.toFixed(2)} ({triggeredAlert.condition} ₹{triggeredAlert.targetPrice.toFixed(2)})
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTriggeredAlert(null)}
+              className="text-emerald-400/80 hover:text-emerald-200 transition-colors ml-2"
+              aria-label="Dismiss alert"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
           </div>
         )}
         {(alertsData?.items ?? []).length > 0 && (

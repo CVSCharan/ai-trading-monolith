@@ -680,28 +680,34 @@ Local Machine
 ┌─────────────────────────────────────────────────────────────────┐
 │                      Vercel / Cloudflare                         │
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────────┐  │
-│  │  Frontend   │  │   Edge      │  │   Cron Triggers         │  │
-│  │  (Static)   │  │   Functions │  │   (Daily Ingestion)     │  │
+│  │  Frontend   │  │   Control   │  │   Cron Triggers         │  │
+│  │  (React/Vite│  │   Plane API │  │   (News / Backtest /    │  │
+│  │   Static)   │  │   (:3000)   │  │    Market Lifecycle)    │  │
 │  └─────────────┘  └─────────────┘  └─────────────────────────┘  │
 └─────────────────────────────────────────────────────────────────┘
                               │
                     ┌─────────┴─────────┐
                     ▼                   ▼
             ┌───────────────┐   ┌───────────────┐
-            │  Neon         │   │  Redis        │
-            │  PostgreSQL   │   │  (Upstash)    │
-            │  (Main)       │   │  - Sessions   │
-            └───────────────┘   │  - Cache      │
-                                │  - Rate Limit │
-                                └───────────────┘
-
-Always-on Engine Host (VPS/Docker):
+            │  Neon         │   │  Rate Limit   │
+            │  PostgreSQL   │   │  (Upstash     │
+            │  - DB Schema  │   │   Redis +     │
+            │  - BetterAuth │   │   In-Memory   │
+            │  - Audit Logs │   │   Fallback)   │
+            │  - NOTIFY     │   └───────────────┘
+            └───────────────┘
+                    ▲ PostgreSQL NOTIFY (`trading_events`)
+                    │
+Always-on Engine Host (VPS/Docker on Dedicated Static IP :3001):
 ┌─────────────────────────────────────────────┐
 │  Engine (Bun)                               │
-│  - Groww WebSocket                          │
-│  - Paper/Live Trading Loop                  │
-│  - Reconciliation on Start                  │
-│  - Emergency Stop (CLI + API)               │
+│  - Groww TOTP & Upstox Market Data Feed     │
+│  - LiveBarAggregator (09:15-15:30 IST)      │
+│  - Real-Time Price Alert Evaluator          │
+│  - Paper & Live Execution Loops             │
+│  - 15:00 Square-Off & 1% Limit Protection   │
+│  - Startup Reconciliation (Groww/Upstox)    │
+│  - Emergency Stop & Multi-Market Scheduler  │
 └─────────────────────────────────────────────┘
 ```
 
@@ -726,5 +732,5 @@ Always-on Engine Host (VPS/Docker):
 
 ---
 
-*Architecture version: 2.0 (updated to reflect engine app, split trade tables, corrected schema)*
-*Last updated: 2026-11-25*
+*Architecture version: 2.1 (updated with dedicated Static-IP engine, inter-process PostgreSQL NOTIFY bridge, Upstash Redis rate limiting, and real-time price alerts)*
+*Last updated: 2026-11-29*

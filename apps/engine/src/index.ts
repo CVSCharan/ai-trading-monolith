@@ -23,6 +23,7 @@ import { PaperTradingEngine } from './services/paper-trading';
 import { LiveTradingEngine, type LiveRiskConfig } from './services/live-trading';
 import { BrokerOrderSyncService } from './services/broker-order-sync';
 import { TradingScheduler } from './services/scheduler';
+import { AlertEvaluatorService } from './services/alert-evaluator';
 
 // Logger (human-readable in dev, JSON + secret redaction in production)
 const logger = pino({
@@ -59,8 +60,21 @@ const logger = pino({
 const pgClient = postgres(config.databaseUrl, { max: config.dbPoolSize });
 export const db = drizzle(pgClient);
 
+// Inter-process PostgreSQL NOTIFY bridge to API WebSockets
+async function notifyTradingEvent(channel: string, payload: unknown, targetUserId?: string): Promise<void> {
+  try {
+    const raw = JSON.stringify({ channel, data: payload, userId: targetUserId });
+    await pgClient.notify('trading_events', raw);
+  } catch (err) {
+    logger.warn({ err, channel }, 'Failed to send PostgreSQL NOTIFY for trading event');
+  }
+}
+
 // Services
 const wsManager = new WebSocketManager(logger);
+wsManager.setExternalBroadcaster((channel, data, userId) => {
+  void notifyTradingEvent(channel, data, userId);
+});
 const alerting = new AlertingService(logger);
 const growwClient = new GrowwClient(config.groww, logger);
 const reconciliation = new ReconciliationService(db, logger);
@@ -71,6 +85,9 @@ const liveEngine = new LiveTradingEngine(db, logger, growwClient);
 commandProcessor.setLiveEngine(liveEngine);
 const orderSync = new BrokerOrderSyncService(liveEngine, marketData.getBrokerRouter(), wsManager, logger);
 const scheduler = new TradingScheduler(db, logger, growwClient, alerting, wsManager);
+const alertEvaluator = new AlertEvaluatorService(db, logger, alerting, (channel, payload, targetUserId) => {
+  wsManager.broadcast(channel, payload, targetUserId);
+});
 
 // Main engine loop state
 let isShuttingDown = false;
@@ -129,9 +146,10 @@ async function startEngine() {
     logger.info({ reconciledUsers: activeUsers.length }, 'Startup reconciliation complete');
   }
 
-  // Forward live market ticks to WebSocket subscribers
+  // Forward live market ticks to WebSocket subscribers and evaluate price alerts
   marketData.onTick((tick) => {
     wsManager.broadcast('ticks', tick);
+    void alertEvaluator.evaluateTick(tick);
   });
 
   // Route closed live bars (5m/15m/30m) into active paper and live trading strategies
@@ -279,6 +297,9 @@ async function startEngine() {
   // Start state publishing
   setInterval(publishState, STATE_PUBLISH_INTERVAL);
 
+  // Start real-time price alerts evaluator (ALERTS-001)
+  await alertEvaluator.start();
+
   engineReady = true;
 
   // Handle graceful shutdown
@@ -386,6 +407,9 @@ async function shutdown() {
 
   // Stop scheduler
   scheduler.stop();
+
+  // Stop price alert evaluator
+  alertEvaluator.stop();
 
   // Stop broker order fill sync
   orderSync.stop();

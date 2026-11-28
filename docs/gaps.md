@@ -437,9 +437,13 @@ Raw candle and tick data is sanitized in `LiveBarAggregator.ingestTick()`: non-f
 
 ---
 
-### GAP-21 · `docs/architecture.md` Acknowledged as Stale
+### GAP-21 · `docs/architecture.md` Architecture Diagram [✅ FIXED]
 
-The architecture doc references Redis (Upstash) as an active component, documents `max_daily_loss` as a generated column in `paper_portfolios` (not in Drizzle schema), and predates the engine app split. CLAUDE.md calls it *"Draft (needs updates)"*.
+Updated `docs/architecture.md` to Architecture Version 2.1:
+1. Replaced legacy Redis session note with Neon PostgreSQL Better Auth schema.
+2. Formally documented Upstash Redis sliding-window distributed rate limiting with in-memory fallback.
+3. Added inter-process PostgreSQL `NOTIFY trading_events` bridge linking the static-IP execution engine with the Web API WebSocket server.
+4. Documented the real-time Price Alert Evaluator Service (`ALERTS-001`).
 
 ---
 
@@ -476,7 +480,7 @@ Hardened to 32 characters minimum (256 bits) in `apps/api/src/config.ts` adherin
 | GAP-18 | Documentation | 🟢 Nice-to-have | Low | ✅ Fixed (`docs/decisions.md`) | Missing ADR context |
 | GAP-19 | Security | 🟢 Nice-to-have | Medium | ✅ Fixed (Merged into GAP-25) | Unauthenticated WS messages |
 | GAP-20 | Data Quality | 🟢 Nice-to-have | Low | ✅ Fixed (Anomaly spike filter) | Poisoned EMA from bad ticks |
-| GAP-21 | Documentation | 🟢 Nice-to-have | Medium | ⏳ Open | Stale architecture diagram |
+| GAP-21 | Documentation | 🟢 Nice-to-have | Medium | ✅ Fixed (Updated to v2.1) | Stale architecture diagram |
 | GAP-22 | Security | 🟢 Nice-to-have | Low | ✅ Fixed (32-char min secret) | Weak JWT secret default |
 | GAP-23 | Trading Logic / Strategy | 🔴 Critical | Low | ✅ Fixed | `BANKNIFTY` strategies silently trade `NIFTY` options |
 | GAP-24 | Correctness / Timezone | 🔴 Critical | Medium | ✅ Fixed | `getISTDateString()` & `createISTDate()` return wrong day 00:00–05:29 IST |

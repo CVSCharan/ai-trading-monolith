@@ -49,9 +49,14 @@ export class WebSocketManager {
   private tokenProvider: (() => Promise<string>) | null = null;
   private onBackfillNeeded: ((from: Date, to: Date) => Promise<void>) | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private externalBroadcaster?: (event: string, data: any, userId?: string) => void;
 
   constructor(logger: pino.Logger) {
     this.logger = logger.child({ component: 'WebSocketManager' });
+  }
+
+  setExternalBroadcaster(broadcaster: (event: string, data: any, userId?: string) => void): void {
+    this.externalBroadcaster = broadcaster;
   }
 
   async connect(
@@ -212,9 +217,16 @@ export class WebSocketManager {
     this.broadcast(`candle:${symbol}:${timeframe}`, candle);
   }
 
-  broadcast(event: string, data: any) {
+  broadcast(event: string, data: any, userId?: string) {
+    if (this.externalBroadcaster) {
+      try {
+        this.externalBroadcaster(event, data, userId);
+      } catch (err) {
+        this.logger.warn({ err, event }, 'External broadcaster error');
+      }
+    }
     for (const [key, sub] of this.subscriptions) {
-      if (sub.symbols.includes(data.symbol) || sub.symbols.includes('*')) {
+      if (!data || !data.symbol || sub.symbols.includes(data.symbol) || sub.symbols.includes('*')) {
         for (const callback of sub.callbacks) {
           try {
             callback({ type: event, payload: data });

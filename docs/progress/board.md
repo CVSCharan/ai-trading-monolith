@@ -15,6 +15,8 @@
 
 | Ticket | Title | Completed |
 |--------|-------|-----------|
+| ALERTS-001 | Real-time price alert evaluation engine (`AlertEvaluatorService`) & user-scoped WS dispatches | 2026-11-29 |
+| GAP-21 | System architecture document refresh to v2.1 (static-IP engine, Postgres NOTIFY, rate limiter) | 2026-11-29 |
 | S19-021 | Volatility & ATR-based dynamic risk-budget position sizer (`GAP-16`) | 2026-11-28 |
 | S19-022 | Rolling Walk-Forward out-of-sample backtest validator with efficiency ratio (`GAP-17`) | 2026-11-28 |
 | S6-012 | Production smoke test verification suite (`api-smoke.test.ts` + `scripts/smoke-test.ts`) & `SelectValue` component | 2026-11-28 |
@@ -51,5 +53,3 @@
 | Ticket | Title | Priority | ETA |
 |--------|-------|----------|-----|
 | PROD-001 | Production deployment orchestration (static IP provisioning & live DNS mapping) | 🟡 | 2027-01-11 |
-| GAP-16 | Volatility/ATR-based dynamic position sizing (`perTradeRiskPct`) | 🟢 | 2027-01-15 |
-| GAP-17 | Walk-forward out-of-sample backtest splitting | 🟢 | 2027-01-20 |
