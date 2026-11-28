@@ -15,6 +15,8 @@
 
 | Ticket | Title | Completed |
 |--------|-------|-----------|
+| S19-021 | Volatility & ATR-based dynamic risk-budget position sizer (`GAP-16`) | 2026-11-28 |
+| S19-022 | Rolling Walk-Forward out-of-sample backtest validator with efficiency ratio (`GAP-17`) | 2026-11-28 |
 | S6-012 | Production smoke test verification suite (`api-smoke.test.ts` + `scripts/smoke-test.ts`) & `SelectValue` component | 2026-11-28 |
 | S6-011 | Pre-live validation checklist (12/12 items verified; 110 deterministic trades seeded via `db:seed`) | 2026-11-28 |
 | S19-019 | Strict engine core type safety: eliminated `: any` in `command-processor`, `live-trading`, `paper-trading`, `index.ts` (`GAP-04`) | 2026-11-28 |

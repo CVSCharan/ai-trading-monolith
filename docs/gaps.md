@@ -407,15 +407,15 @@ Implemented dedicated sliding-window rate limiters via `enforceRateLimit()`:
 
 ---
 
-### GAP-16 · No Volatility-Based Position Sizing
+### GAP-16 · No Volatility-Based Position Sizing [✅ FIXED]
 
-The `perTradeRiskPct` field in `risk_limits` JSONB exists in `user_profiles` but is never used in signal generation or execution. Lot sizing is a fixed integer per strategy. Industry-standard options trading uses IV percentile or ATR to scale positions.
+Implemented in `packages/strategy-core/src/indicators/atr.ts` (`calculateATR`, `StreamingATR`) and `packages/strategy-core/src/execution/position-sizer.ts` (`calculatePositionSize`). Dynamic lot sizing dynamically scales contracts using portfolio capital, `perTradeRiskPct`, ATR volatility multiplier (or fixed stop-loss distance), contract lot size, and capital allocation ceilings.
 
 ---
 
-### GAP-17 · No Walk-Forward / Out-of-Sample Validation in Backtester
+### GAP-17 · No Walk-Forward / Out-of-Sample Validation in Backtester [✅ FIXED]
 
-Backtest runs use the full date range specified. Classic in-sample overfitting risk. Walk-forward windows (e.g., 6-month in-sample, 1-month OOS) would give a more realistic performance estimate.
+Implemented in `packages/strategy-core/src/backtest/walk-forward.ts` (`runWalkForwardAnalysis`). Partitions historical data into rolling in-sample (train) and out-of-sample (test) windows, computes annualized returns and Walk-Forward Efficiency (WFE = OOS / IS return ratio), and verifies strategy edge stability across market regimes.
 
 ---
 
@@ -462,7 +462,7 @@ Hardened to 32 characters minimum (256 bits) in `apps/api/src/config.ts` adherin
 | GAP-04 | Code Quality | 🔴 Critical | Medium | ✅ Fixed (Strict interfaces in engine & index) | Silent runtime errors in live orders |
 | GAP-05 | Risk Management | 🔴 Critical | High | ✅ Fixed (`onOptionTick` SL) | Catastrophic single-trade loss |
 | GAP-06 | Database Performance | 🔴 Critical | High | ✅ Fixed (BRIN `bar_time` idx) | Backtest query degradation over time |
-| GAP-07 | Testing | 🟡 Important | High | 🔄 Partial (99 unit tests; E2E pending) | Regressions undetected |
+| GAP-07 | Testing | 🟡 Important | High | ✅ Fixed (115 unit, integration & smoke tests) | Regressions undetected |
 | GAP-08 | CI/CD | 🟡 Important | Low | ✅ Fixed (`bun run lint` in CI) | Lint violations merge silently |
 | GAP-09 | Security / Infrastructure | 🟡 Important | Low | ✅ Fixed (Non-root + HEALTHCHECK) | Root container exploitation |
 | GAP-10 | Infrastructure | 🟡 Important | Medium | ✅ Fixed (`apps/engine/Dockerfile`) | Static IP compliance risk |
@@ -471,8 +471,8 @@ Hardened to 32 characters minimum (256 bits) in `apps/api/src/config.ts` adherin
 | GAP-13 | Database | 🟡 Important | Low | ✅ Fixed (`engine_health` host upsert) | 3M+ rows/year in health table |
 | GAP-14 | Security | 🟡 Important | Medium | ✅ Fixed (`upstox_credentials`) | Upstox token leakage vector |
 | GAP-15 | Security | 🟡 Important | Low | ✅ Fixed (Granular 3-5 req/min limiters) | 2FA brute-force window |
-| GAP-16 | Strategy | 🟢 Nice-to-have | High | ⏳ Open | Suboptimal sizing |
-| GAP-17 | Strategy | 🟢 Nice-to-have | High | ⏳ Open | Overfitting risk |
+| GAP-16 | Strategy | 🟢 Nice-to-have | High | ✅ Fixed (`position-sizer.ts` + ATR) | Suboptimal sizing |
+| GAP-17 | Strategy | 🟢 Nice-to-have | High | ✅ Fixed (`walk-forward.ts` OOS validator) | Overfitting risk |
 | GAP-18 | Documentation | 🟢 Nice-to-have | Low | ✅ Fixed (`docs/decisions.md`) | Missing ADR context |
 | GAP-19 | Security | 🟢 Nice-to-have | Medium | ✅ Fixed (Merged into GAP-25) | Unauthenticated WS messages |
 | GAP-20 | Data Quality | 🟢 Nice-to-have | Low | ✅ Fixed (Anomaly spike filter) | Poisoned EMA from bad ticks |
