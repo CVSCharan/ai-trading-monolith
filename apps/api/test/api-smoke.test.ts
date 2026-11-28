@@ -2,9 +2,13 @@ import { describe, expect, test } from 'bun:test';
 import { Elysia } from 'elysia';
 import { tradeRoutes } from '../src/routes/trade';
 import { marketDataRoutes } from '../src/routes/market-data';
+import { liveTradingRoutes } from '../src/routes/live-trading';
+import { watchlistRoutes } from '../src/routes/watchlist';
+import { auditRoutes } from '../src/routes/audit';
+import { userRoutes } from '../src/routes/user';
 import { enforceRateLimit } from '../src/middleware/rate-limit-middleware';
 
-describe('Control Plane & API Smoke Suite (GAP-07)', () => {
+describe('Control Plane & API Smoke Suite (GAP-07 / S6-012)', () => {
   test('blocks unauthorized access to /api/trades/recent without session cookie', async () => {
     const res = await tradeRoutes.handle(new Request('http://localhost/api/trades/recent'));
     expect(res.status).toBe(401);
@@ -12,6 +16,26 @@ describe('Control Plane & API Smoke Suite (GAP-07)', () => {
 
   test('blocks unauthorized access to /api/market/sessions without session cookie', async () => {
     const res = await marketDataRoutes.handle(new Request('http://localhost/api/market/sessions'));
+    expect(res.status).toBe(401);
+  });
+
+  test('blocks unauthorized access to /api/live/gates without session cookie', async () => {
+    const res = await liveTradingRoutes.handle(new Request('http://localhost/api/live/gates'));
+    expect(res.status).toBe(401);
+  });
+
+  test('blocks unauthorized access to /api/watchlist without session cookie', async () => {
+    const res = await watchlistRoutes.handle(new Request('http://localhost/api/watchlist'));
+    expect(res.status).toBe(401);
+  });
+
+  test('blocks unauthorized access to /api/audit without session cookie', async () => {
+    const res = await auditRoutes.handle(new Request('http://localhost/api/audit'));
+    expect(res.status).toBe(401);
+  });
+
+  test('blocks unauthorized access to /api/user/profile without session cookie', async () => {
+    const res = await userRoutes.handle(new Request('http://localhost/api/user/profile'));
     expect(res.status).toBe(401);
   });
 

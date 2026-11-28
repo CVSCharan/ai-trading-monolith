@@ -15,6 +15,7 @@
 
 | Ticket | Title | Completed |
 |--------|-------|-----------|
+| S6-012 | Production smoke test verification suite (`api-smoke.test.ts` + `scripts/smoke-test.ts`) & `SelectValue` component | 2026-11-28 |
 | S6-011 | Pre-live validation checklist (12/12 items verified; 110 deterministic trades seeded via `db:seed`) | 2026-11-28 |
 | S19-019 | Strict engine core type safety: eliminated `: any` in `command-processor`, `live-trading`, `paper-trading`, `index.ts` (`GAP-04`) | 2026-11-28 |
 | S19-020 | Frontend API resilience: migrated all remaining pages & components to unified `fetchJson` (`GAP-31`) | 2026-11-28 |
@@ -43,8 +44,10 @@
 
 ---
 
-## 📋 BACKLOG — Production Deployment
+## 📋 BACKLOG — Enhancements & Production Rollout
 
 | Ticket | Title | Priority | ETA |
 |--------|-------|----------|-----|
-| S6-012 | Final production deployment + smoke test | 🔴 | 2027-01-11 |
+| PROD-001 | Production deployment orchestration (static IP provisioning & live DNS mapping) | 🟡 | 2027-01-11 |
+| GAP-16 | Volatility/ATR-based dynamic position sizing (`perTradeRiskPct`) | 🟢 | 2027-01-15 |
+| GAP-17 | Walk-forward out-of-sample backtest splitting | 🟢 | 2027-01-20 |

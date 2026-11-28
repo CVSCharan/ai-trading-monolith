@@ -160,3 +160,19 @@ export function SelectLabel({ className, children }: { className?: string; child
 export function SelectSeparator({ className }: { className?: string }) {
   return <div className={cn('-mx-1 my-1 h-px bg-slate-800', className)} />;
 }
+
+export function SelectValue({
+  placeholder,
+  className,
+}: {
+  placeholder?: string;
+  className?: string;
+}) {
+  const ctx = React.useContext(CustomSelectContext);
+  const text = ctx?.value || placeholder;
+  return (
+    <span className={cn('truncate', !ctx?.value && 'text-slate-400', className)}>
+      {text}
+    </span>
+  );
+}
