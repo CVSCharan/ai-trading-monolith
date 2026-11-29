@@ -64,7 +64,7 @@ Auditing every hop from UI $\rightarrow$ API $\rightarrow$ Engine $\rightarrow$ 
 
 ---
 
-## 4. Recommended Next Fixes (In Priority Order)
-1. **Fix `exchange: 'NSE' | 'NFO'` in `LiveTradingEngine`** so live `EQUITY_CASH` (`CNC` penny/IPO) orders route to `NSE` cleanly.
-2. **Wire `runWalkForwardAnalysis` into `BacktestResultsPage.tsx`** and **`calculatePositionSize` into `apps/engine`**.
-3. **Optionally wire `KRONOS_API_URL` confluence check** into `apps/engine` once Upstox KYC approves and Kaggle NSE benchmarks pass.
+## 4. Next Optional Hardening
+1. **Wire `KRONOS_API_URL` confluence check** into `apps/engine` once Upstox KYC approves and Kaggle NSE OOS benchmarks pass.
+2. **Add `apps/engine` PostgreSQL single-leader advisory lock & PITR WAL archiving** per [Disaster Recovery Strategy](./disaster-recovery.md).
+3. **Add `user_devices` (`X-Device-Id` + `fcmToken`) registry** per [Authentication, Passkeys & Sessions](./auth-passkeys-and-sessions.md).

@@ -47,6 +47,9 @@
 | `docs/trader-platform-roadmap.md` | Authoritative trader ecosystem roadmap |
 | `docs/kronos-ai-pipeline.md` | Authoritative Kronos AI + NSE ML real-cash pipeline spec |
 | `docs/complete-platform-flow.md` | Authoritative end-to-end platform & sidecar flow + audit |
+| `docs/auth-passkeys-and-sessions.md` | Authoritative WebAuthn Passkeys, 2FA, session & device strategy |
+| `docs/disaster-recovery.md` | Authoritative DR runbook, RPO/RTO targets & failover strategy |
+| `docs/strategy-and-discipline-roadmap.md` | Authoritative strategy execution & discipline roadmap |
 
 ### Git Workflow
 - Single repo, conventional commits

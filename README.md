@@ -37,6 +37,9 @@ ai-trading-monolith/
 - [n8n & Remaining Phases Plan](docs/n8n-and-next-phases-plan.md) — n8n boundary decision & Phase 1/2 specs
 - [Final Audit Verdict](docs/audit-verdict.md) — Subsystem scorecard, remaining gaps & recommended enhancements
 - [Kronos AI + NSE ML Pipeline](docs/kronos-ai-pipeline.md) — Free GPU (Kaggle `T4 × 2`) fine-tuning, NSE LightGBM meta-model & real-cash rollout gates
+- [Authentication, Passkeys & Sessions](docs/auth-passkeys-and-sessions.md) — Device-aware WebAuthn Passkeys (Face ID / Touch ID / Windows Hello), TOTP 2FA, session lifetimes & device strategy
+- [Disaster Recovery Strategy](docs/disaster-recovery.md) — RPO/RTO targets, startup reconciliation, PostgreSQL PITR, key escrowing & failover drills
+- [Strategy & Discipline Roadmap](docs/strategy-and-discipline-roadmap.md) — Strategy execution discipline & trader workflow enhancements
 
 ## Quick Start
 
@@ -95,15 +98,18 @@ bun run db:reset  # Truncate tables and re-seed (guarded by ALLOW_PROD_RESET)
 - **Pre-Trade Risk Checks**: Daily loss threshold, position limits, per-trade option stop-loss, and lot bounds.
 - **Kill Switch**: Disarm-first emergency stop with bounded marketable limit order cleanup (`EMERGENCY_LIMIT_BUFFER_PCT`).
 
-**Trader Ecosystem Modules**
+**Trader Ecosystem & UI Architecture**
 - **Market Pulse & AI (`/pulse`)**: Scheduled RSS + NSE India VIX / FII-DII ingestion (`08:30 IST`, `30m` intraday, `15:35 IST` EOD scorecard) with AI/deterministic sentiment & regime classification.
-- **Zero-to-Trader Academy (`/academy`)**: 6-module progressive trading curriculum with DB-persisted progress & interactive quizzes.
+- **Zero-to-Trader Academy (`/academy/:section`)**: 7-module progressive trading handbook (Curriculum, Strategy Mechanics, Cross-Verify Protocol, Greeks, Interactive Verifier, Regulatory Invariants, and Nomenclature & IDs glossary) with DB-persisted progress & sticky right-hand module rail.
+- **Settings & Security (`/settings/:section`)**: Sub-page navigation for Brokers (Groww & Upstox), Risk Guardrails, and Security & 2FA (TOTP + Passkeys & Biometric Devices) with sticky Operator Readiness rail.
+- **Standardized Layout & 3D Backdrop**: `PageFrame` (`workspace` / `split` / `reading`) layout patterns, collapsible sidebar sub-menus with `Cmd/Ctrl+K` palette navigation, and a lazy-loaded Three.js live OHLC ticks & 9/21 EMA crossover backdrop (`QuantFieldCanvas`).
 - **Watchlist & Price Alerts**: Live LTP quotes and `ABOVE`/`BELOW` price alerts per pinned symbol.
 - **Trade Auditor & Journal (`/trade-auditor`)**: Trade-by-trade candlestick inspection with setup, emotion, and rule-adherence journaling.
 
 ## Security & Regulatory Compliance
 
 - **Decoupled Database Seeding**: Server startup never unconditionally overwrites database state; seeding is strictly on-demand.
+- **Device-Aware WebAuthn Passkeys & Post-Login Enrollment**: Supports Face ID / Touch ID / Android Biometrics on mobile and Touch ID / Windows Hello / hardware keys on desktop via `@simplewebauthn/server`, with an Upstox-style post-login enrollment prompt and `/settings/security` device management.
 - **Operator 2FA Step-Up (`S19-005`)**: Live trading activation strictly requires an RFC 6238 TOTP verification code from an authenticator app (Google Authenticator, Authy, 1Password), verified against encrypted master-key records in PostgreSQL.
 - **Durable Live Audit Trail (`S19-009`)**: Every live order is recorded in `live_fills` with deterministic UUID idempotency keys, and open positions are tracked in `live_positions`.
 - **Startup Reconciliation (`S19-010`)**: Multi-broker position state is reconciled and hydrated from PostgreSQL before market data feeds and schedulers start.
