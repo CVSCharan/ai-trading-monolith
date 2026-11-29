@@ -94,7 +94,7 @@ export function Header({
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 shrink-0">
         {onOpenPalette && (
           <button
             type="button"
@@ -113,7 +113,7 @@ export function Header({
         )}
         <Link
           to="/bot"
-          className="hidden md:inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20 transition-colors"
+          className="hidden lg:inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20 transition-colors"
         >
           <Bot className="h-3.5 w-3.5" />
           Bot Desk
@@ -124,7 +124,7 @@ export function Header({
             DEMO
           </Badge>
         )}
-        <Badge variant="info" className="hidden xl:inline-flex uppercase">
+        <Badge variant="info" className="hidden 2xl:inline-flex uppercase">
           {broker?.activeDataBroker ?? 'unknown'} / {broker?.activeExecutionBroker ?? 'unknown'}
         </Badge>
         <MarketClockHeaderPill />

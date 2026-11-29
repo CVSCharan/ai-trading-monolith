@@ -228,21 +228,19 @@ export function MarketPulsePage() {
             </Button>
           </div>
         </CardHeader>
-      </Card>
 
-      {isNewsLoading ? (
-        <SkeletonTable rows={5} cols={3} />
-      ) : items.length === 0 ? (
-        <Card>
-          <CardContent className="py-10 text-center space-y-3">
-            <Newspaper className="h-8 w-8 text-slate-500 mx-auto" />
-            <p className="text-sm text-slate-300">
-              No news items cached yet for your watchlist. Click <strong>Sync News &amp; AI Brief</strong> to fetch live market feeds.
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <CardContent className="pt-4">
+          {isNewsLoading ? (
+            <SkeletonTable rows={5} cols={3} />
+          ) : items.length === 0 ? (
+            <div className="py-10 text-center space-y-2.5">
+              <Newspaper className="h-8 w-8 text-slate-500 mx-auto" />
+              <p className="text-sm text-slate-300">
+                No news items cached yet for your watchlist. Click <strong>Sync News &amp; AI Brief</strong> to fetch live market feeds.
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
           {items.map((item) => (
             <Card key={item.id} className="flex flex-col justify-between">
               <CardHeader className="pb-2 space-y-2">
@@ -292,8 +290,10 @@ export function MarketPulsePage() {
               </CardContent>
             </Card>
           ))}
-        </div>
-      )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Kronos AI Probabilistic Forecast Cone (Fail-Open Sidecar) */}
       <Card className="border-indigo-500/20 bg-slate-900/75">
@@ -304,7 +304,7 @@ export function MarketPulsePage() {
               Kronos AI Forecast Cone (NIFTY · 15m)
             </CardTitle>
             <CardDescription>
-              Isolated Python sidecar (`KRONOS_API_URL`) — probabilistic P10/P50/P90 range
+              Isolated Python sidecar (<code className="font-mono text-[11px] text-slate-300">KRONOS_API_URL</code>) — probabilistic P10/P50/P90 range
             </CardDescription>
           </div>
           <Badge variant={forecastData?.available ? 'success' : 'default'}>

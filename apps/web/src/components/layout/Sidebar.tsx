@@ -81,12 +81,12 @@ export function Sidebar({
       )}
     >
       <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-slate-800/70">
-        <Link to="/" onClick={onCloseMobile} className="flex items-center gap-2.5 overflow-hidden">
+        <Link to="/" onClick={onCloseMobile} className="flex items-center gap-2.5 min-w-0 overflow-hidden">
           <img src="/logo.svg" alt="AI Trader" className="h-8 w-8 shrink-0 rounded-lg" />
           {!collapsed && (
-            <div className="truncate">
-              <div className="text-sm font-bold tracking-tight text-white">AI Trader</div>
-              <div className="text-[11px] text-slate-400">Quantitative Trading Desk</div>
+            <div className="min-w-0 truncate">
+              <div className="text-sm font-bold tracking-tight text-white truncate">AI Trader</div>
+              <div className="text-[11px] text-slate-400 truncate">Quant Options Desk</div>
             </div>
           )}
         </Link>
