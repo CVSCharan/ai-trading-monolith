@@ -6,6 +6,7 @@ import { Button } from '../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { QueryErrorState } from '../components/ui/query-feedback';
+import { toast } from '../components/ui/use-toast';
 import { fetchJson } from '../lib/api';
 
 interface GrowwStatusResponse {
@@ -140,7 +141,11 @@ export function SettingsPage() {
           shortOptionStopLossPct,
         }),
       }),
-    onSuccess: () => setStatusMsg('Risk guardrails saved & audit-logged.'),
+    onSuccess: () => {
+      const msg = 'Risk guardrails saved & audit-logged.';
+      setStatusMsg(msg);
+      toast({ title: 'Risk guardrails updated', description: msg, variant: 'success' });
+    },
     onError: (e: Error) => setStatusMsg(e.message),
   });
 
@@ -176,7 +181,9 @@ export function SettingsPage() {
         credentials: 'include',
       }),
     onSuccess: (data) => {
-      setStatusMsg(`Groww access token synced successfully (source: ${data.source ?? 'env'}).`);
+      const msg = `Groww access token synced successfully (source: ${data.source ?? 'env'}).`;
+      setStatusMsg(msg);
+      toast({ title: 'Groww token synced', description: msg, variant: 'success' });
       void refetch();
     },
     onError: (e: Error) => setStatusMsg(e.message),
@@ -191,7 +198,9 @@ export function SettingsPage() {
         body: JSON.stringify({ totpToken, totpSecret }),
       }),
     onSuccess: () => {
-      setStatusMsg('Groww TOTP credentials encrypted & saved in DB.');
+      const msg = 'Groww TOTP credentials encrypted & saved in DB.';
+      setStatusMsg(msg);
+      toast({ title: 'Groww credentials saved', description: msg, variant: 'success' });
       setTotpToken('');
       setTotpSecret('');
       setShowManualOverride(false);

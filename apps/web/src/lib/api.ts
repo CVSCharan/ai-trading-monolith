@@ -1,7 +1,16 @@
+const AUTH_PUBLIC_PATHS = ['/api/auth/sign-in', '/api/auth/forgot-password', '/api/auth/reset-password', '/api/auth/session'];
+
 /** Fetch JSON responses without turning HTTP or malformed responses into empty data. */
 export async function fetchJson<T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> {
   const response = await fetch(input, init);
   const body: unknown = await response.json().catch(() => null);
+
+  if (response.status === 401 && typeof window !== 'undefined') {
+    const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url;
+    if (!AUTH_PUBLIC_PATHS.some((p) => urlStr.includes(p))) {
+      window.dispatchEvent(new CustomEvent('auth:expired'));
+    }
+  }
 
   if (!response.ok) {
     const payload = body as { error?: unknown; message?: unknown } | null;

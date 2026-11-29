@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Input } from '../components/ui/input';
 import { QueryErrorState } from '../components/ui/query-feedback';
+import { toast } from '../components/ui/use-toast';
 import { fetchJson } from '../lib/api';
 import { SkeletonTable } from '../components/ui/skeleton';
 
@@ -93,7 +94,9 @@ export function LiveTradingPage() {
     onSuccess: () => {
       setShowEnableModal(false);
       setTotpCode('');
-      setFeedback('Live trading enabled successfully after verified step-up 2FA.');
+      const msg = 'Live trading enabled successfully after verified step-up 2FA.';
+      setFeedback(msg);
+      toast({ title: 'Live trading enabled', description: msg, variant: 'success' });
       void refetch();
     },
     onError: (e: Error) => setFeedback(e.message),
@@ -109,7 +112,9 @@ export function LiveTradingPage() {
       }),
     onSuccess: () => {
       setConfirmStop(false);
-      setFeedback('Emergency stop queued. Order cancellations and protected limit close orders are processing; verify broker positions are flat.');
+      const msg = 'Emergency stop queued. Order cancellations and protected limit close orders are processing; verify broker positions are flat.';
+      setFeedback(msg);
+      toast({ title: 'Emergency stop queued', description: msg, variant: 'warning' });
       void refetch();
       void refetchOrders();
       void refetchPositions();

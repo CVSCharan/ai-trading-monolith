@@ -12,6 +12,7 @@ import { Select } from '../components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { Skeleton, SkeletonTable } from '../components/ui/skeleton';
 import { QueryErrorState } from '../components/ui/query-feedback';
+import { toast } from '../components/ui/use-toast';
 import { fetchJson } from '../lib/api';
 import { useWebSocket } from '../hooks/useWebSocket';
 
@@ -77,7 +78,9 @@ export function PaperTradingPage() {
         body: JSON.stringify({ symbol, side, quantity, price }),
       }),
     onSuccess: () => {
-      setFeedback({ variant: 'success', text: `Paper ${side} ${quantity} ${symbol} @ ₹${price} filled.` });
+      const msg = `Paper ${side} ${quantity} ${symbol} @ ₹${price} filled.`;
+      setFeedback({ variant: 'success', text: msg });
+      toast({ title: 'Paper order filled', description: msg, variant: 'success' });
       refreshAll();
     },
     onError: (e: Error) => setFeedback({ variant: 'danger', text: e.message }),
@@ -92,7 +95,9 @@ export function PaperTradingPage() {
         body: JSON.stringify({ exitPrice: Number(pos['currentPrice'] ?? pos['avgEntryPrice']) }),
       }),
     onSuccess: (data) => {
-      setFeedback({ variant: 'info', text: `Position squared off. Net P&L: ₹${Number(data.netPnl ?? 0).toFixed(2)}` });
+      const msg = `Position squared off. Net P&L: ₹${Number(data.netPnl ?? 0).toFixed(2)}`;
+      setFeedback({ variant: 'info', text: msg });
+      toast({ title: 'Position closed', description: msg, variant: Number(data.netPnl ?? 0) >= 0 ? 'success' : 'warning' });
       refreshAll();
     },
     onError: (e: Error) => setFeedback({ variant: 'danger', text: e.message }),
@@ -107,7 +112,9 @@ export function PaperTradingPage() {
         body: JSON.stringify({ capital: 1_000_000 }),
       }),
     onSuccess: () => {
-      setFeedback({ variant: 'info', text: 'Paper capital reset to ₹10,00,000.' });
+      const msg = 'Paper capital reset to ₹10,00,000.';
+      setFeedback({ variant: 'info', text: msg });
+      toast({ title: 'Paper account reset', description: msg, variant: 'default' });
       refreshAll();
     },
     onError: (e: Error) => setFeedback({ variant: 'danger', text: e.message }),

@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Input } from '../components/ui/input';
 import { Select } from '../components/ui/select';
 import { QueryErrorState } from '../components/ui/query-feedback';
+import { toast } from '../components/ui/use-toast';
 import { fetchJson } from '../lib/api';
 import { cn } from '../lib/utils';
 
@@ -67,7 +68,10 @@ export function StrategyBuilderPage() {
           },
         }),
       }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['strategies'] }),
+    onSuccess: () => {
+      toast({ title: 'Strategy created', description: `${name} (${underlyingSymbol} · ${timeframe}) saved.`, variant: 'success' });
+      void qc.invalidateQueries({ queryKey: ['strategies'] });
+    },
   });
 
   return (

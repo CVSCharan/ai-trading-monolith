@@ -13,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { Select } from '../components/ui/select';
 import { Skeleton, SkeletonMetricCard } from '../components/ui/skeleton';
 import { QueryErrorState } from '../components/ui/query-feedback';
+import { toast } from '../components/ui/use-toast';
 import { fetchJson } from '../lib/api';
 
 interface EngineHealthResponse {
@@ -88,7 +89,9 @@ export function BotControlPage() {
       });
     },
     onSuccess: () => {
-      setFeedback('Paper trading bot command queued — engine will start on next poll.');
+      const msg = 'Paper trading bot command queued — engine will start on next poll.';
+      setFeedback(msg);
+      toast({ title: 'Bot start queued', description: msg, variant: 'success' });
       void qc.invalidateQueries({ queryKey: ['engine-state'] });
     },
     onError: (e: Error) => setFeedback(e.message),
@@ -101,7 +104,9 @@ export function BotControlPage() {
         credentials: 'include',
       }),
     onSuccess: () => {
-      setFeedback('Stop command sent to paper trading bot.');
+      const msg = 'Stop command sent to paper trading bot.';
+      setFeedback(msg);
+      toast({ title: 'Bot stop queued', description: msg, variant: 'default' });
       void qc.invalidateQueries({ queryKey: ['engine-state'] });
     },
     onError: (e: Error) => setFeedback(e.message),
@@ -115,7 +120,11 @@ export function BotControlPage() {
         credentials: 'include',
         body: JSON.stringify({ reason: 'Bot Control Center Kill Switch' }),
       }),
-    onSuccess: () => setFeedback('Emergency stop queued. Broker cancellations and protected limit close orders are processing; verify positions are flat.'),
+    onSuccess: () => {
+      const msg = 'Emergency stop queued. Broker cancellations and protected limit close orders are processing; verify positions are flat.';
+      setFeedback(msg);
+      toast({ title: 'Emergency kill switch activated', description: msg, variant: 'warning' });
+    },
     onError: (e: Error) => setFeedback(e.message),
   });
 

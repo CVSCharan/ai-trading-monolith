@@ -13,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { Input } from '../components/ui/input';
 import { useAuth } from '../context/AuthContext';
 import { QueryErrorState } from '../components/ui/query-feedback';
+import { toast } from '../components/ui/use-toast';
 import { fetchJson } from '../lib/api';
 
 interface SessionItem {
@@ -71,7 +72,10 @@ export function ProfilePage() {
         credentials: 'include',
         body: JSON.stringify({ displayName, timezone }),
       }),
-    onSuccess: () => setFeedback({ variant: 'success', text: 'Profile updated.' }),
+    onSuccess: () => {
+      setFeedback({ variant: 'success', text: 'Profile updated.' });
+      toast({ title: 'Profile updated', description: 'Display name and timezone saved.', variant: 'success' });
+    },
     onError: (e: Error) => setFeedback({ variant: 'danger', text: e.message }),
   });
 
@@ -83,6 +87,7 @@ export function ProfilePage() {
       }),
     onSuccess: () => {
       setFeedback({ variant: 'info', text: 'Device session revoked.' });
+      toast({ title: 'Session revoked', description: 'Selected device has been signed out.', variant: 'default' });
       void refetchSessions();
     },
     onError: (e: Error) => setFeedback({ variant: 'danger', text: e.message }),
@@ -95,6 +100,7 @@ export function ProfilePage() {
         credentials: 'include',
       }),
     onSuccess: async () => {
+      toast({ title: 'Signed out everywhere', description: 'All active sessions have been revoked.', variant: 'default' });
       await logout();
     },
     onError: (e: Error) => setFeedback({ variant: 'danger', text: e.message }),
@@ -116,6 +122,7 @@ export function ProfilePage() {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      toast({ title: 'Password updated', description: 'Your account password has been changed.', variant: 'success' });
       setFeedback({ variant: 'success', text: 'Password updated successfully.' });
     },
     onError: (e: Error) => setFeedback({ variant: 'danger', text: e.message }),

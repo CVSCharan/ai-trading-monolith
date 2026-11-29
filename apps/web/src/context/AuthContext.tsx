@@ -3,7 +3,8 @@
 // Wraps the entire app. Fetches /api/auth/session on mount.
 // ============================================
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { toast } from '../components/ui/use-toast';
 
 export type UserRole = 'SUPER_ADMIN' | 'DEMO';
 
@@ -29,8 +30,62 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [tick, setTick] = useState(0);
+  const lastExpiredToastAt = useRef(0);
+  const lastSessionCheckAt = useRef(0);
 
   const refetch = () => setTick((t) => t + 1);
+
+  useEffect(() => {
+    const handleExpired = () => {
+      setUser((prev) => {
+        if (!prev) return null;
+        const now = Date.now();
+        if (now - lastExpiredToastAt.current > 5_000) {
+          lastExpiredToastAt.current = now;
+          toast({
+            title: 'Session expired',
+            description: 'Your session is no longer valid. Please sign in again.',
+            variant: 'warning',
+          });
+        }
+        return null;
+      });
+    };
+
+    window.addEventListener('auth:expired', handleExpired);
+    return () => window.removeEventListener('auth:expired', handleExpired);
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    const verifyOnFocus = () => {
+      if (document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastSessionCheckAt.current < 30_000) return;
+      lastSessionCheckAt.current = now;
+      fetch('/api/auth/session', { credentials: 'include' })
+        .then(async (res) => {
+          if (!res.ok) {
+            window.dispatchEvent(new CustomEvent('auth:expired'));
+            return;
+          }
+          const data = (await res.json()) as { user?: AuthUser };
+          if (!data.user) {
+            window.dispatchEvent(new CustomEvent('auth:expired'));
+          }
+        })
+        .catch(() => {
+          // Ignore transient network errors on background focus check
+        });
+    };
+
+    window.addEventListener('focus', verifyOnFocus);
+    document.addEventListener('visibilitychange', verifyOnFocus);
+    return () => {
+      window.removeEventListener('focus', verifyOnFocus);
+      document.removeEventListener('visibilitychange', verifyOnFocus);
+    };
+  }, [user]);
 
   useEffect(() => {
     let cancelled = false;
