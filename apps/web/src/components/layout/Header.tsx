@@ -37,7 +37,13 @@ function getPageTitle(pathname: string): string {
   return 'AI Trader';
 }
 
-export function Header({ onOpenMobile }: { onOpenMobile: () => void }) {
+export function Header({
+  onOpenMobile,
+  onOpenPalette,
+}: {
+  onOpenMobile: () => void;
+  onOpenPalette?: () => void;
+}) {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, isDemo, logout } = useAuth();
@@ -89,6 +95,17 @@ export function Header({ onOpenMobile }: { onOpenMobile: () => void }) {
       </div>
 
       <div className="flex items-center gap-2">
+        {onOpenPalette && (
+          <button
+            type="button"
+            onClick={onOpenPalette}
+            className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/70 px-2.5 py-1 text-[11px] text-slate-400 hover:border-slate-700 hover:text-slate-200 transition-colors"
+            title="Quick Jump (Cmd+K)"
+          >
+            <span>Quick Jump</span>
+            <kbd className="rounded bg-slate-800 px-1 py-0.5 font-mono text-[10px] text-slate-300">⌘K</kbd>
+          </button>
+        )}
         {latestTick?.ltp !== undefined && (
           <Badge variant="success" className="hidden lg:inline-flex font-mono tabular-nums">
             {latestTick.instrumentKey?.includes('Bank') ? 'BANKNIFTY' : 'NIFTY'}: ₹{latestTick.ltp.toLocaleString('en-IN')}

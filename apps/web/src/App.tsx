@@ -1,58 +1,81 @@
+import { Suspense, lazy } from 'react';
 import { Route, Routes } from 'react-router-dom';
-import { DashboardPage } from './pages/DashboardPage';
-import { MarketPulsePage } from './pages/MarketPulsePage';
-import { BotControlPage } from './pages/BotControlPage';
-import { OptionChainPage } from './pages/OptionChainPage';
-import { StrategyBuilderPage } from './pages/StrategyBuilderPage';
-import { BacktestResultsPage } from './pages/BacktestResultsPage';
-import { TradeAuditorPage } from './pages/TradeAuditorPage';
-import { PaperTradingPage } from './pages/PaperTradingPage';
-import { LiveTradingPage } from './pages/LiveTradingPage';
-import { AuditLogsPage } from './pages/AuditLogsPage';
-import { ProfilePage } from './pages/ProfilePage';
-import { SettingsPage } from './pages/SettingsPage';
-import { TradingAcademyPage } from './pages/TradingAcademyPage';
-import { LoginPage } from './pages/LoginPage';
-import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
-import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { AuthProvider } from './context/AuthContext';
 import { AuthGuard } from './components/AuthGuard';
 import { AppShell } from './components/layout/AppShell';
+import { SkeletonMetricCard, SkeletonTable } from './components/ui/skeleton';
+
+const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const MarketPulsePage = lazy(() => import('./pages/MarketPulsePage').then((m) => ({ default: m.MarketPulsePage })));
+const BotControlPage = lazy(() => import('./pages/BotControlPage').then((m) => ({ default: m.BotControlPage })));
+const OptionChainPage = lazy(() => import('./pages/OptionChainPage').then((m) => ({ default: m.OptionChainPage })));
+const StrategyBuilderPage = lazy(() => import('./pages/StrategyBuilderPage').then((m) => ({ default: m.StrategyBuilderPage })));
+const BacktestResultsPage = lazy(() => import('./pages/BacktestResultsPage').then((m) => ({ default: m.BacktestResultsPage })));
+const TradeAuditorPage = lazy(() => import('./pages/TradeAuditorPage').then((m) => ({ default: m.TradeAuditorPage })));
+const PaperTradingPage = lazy(() => import('./pages/PaperTradingPage').then((m) => ({ default: m.PaperTradingPage })));
+const LiveTradingPage = lazy(() => import('./pages/LiveTradingPage').then((m) => ({ default: m.LiveTradingPage })));
+const AuditLogsPage = lazy(() => import('./pages/AuditLogsPage').then((m) => ({ default: m.AuditLogsPage })));
+const ProfilePage = lazy(() => import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const TradingAcademyPage = lazy(() => import('./pages/TradingAcademyPage').then((m) => ({ default: m.TradingAcademyPage })));
+const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage })));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage })));
+
+function PageSuspenseFallback() {
+  return (
+    <div className="space-y-4" aria-busy="true">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <SkeletonMetricCard />
+        <SkeletonMetricCard />
+        <SkeletonMetricCard />
+        <SkeletonMetricCard />
+      </div>
+      <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-4">
+        <SkeletonTable rows={5} cols={4} />
+      </div>
+    </div>
+  );
+}
 
 export function App() {
   return (
     <AuthProvider>
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Suspense fallback={<PageSuspenseFallback />}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-        <Route
-          path="/*"
-          element={
-            <AuthGuard>
-              <AppShell>
-                <Routes>
-                  <Route path="/" element={<DashboardPage />} />
-                  <Route path="/pulse" element={<MarketPulsePage />} />
-                  <Route path="/bot" element={<BotControlPage />} />
-                  <Route path="/option-chain" element={<OptionChainPage />} />
-                  <Route path="/strategy/builder" element={<StrategyBuilderPage />} />
-                  <Route path="/backtest" element={<BacktestResultsPage />} />
-                  <Route path="/trade-auditor" element={<TradeAuditorPage />} />
-                  <Route path="/trade-auditor/:id" element={<TradeAuditorPage />} />
-                  <Route path="/paper-trading" element={<PaperTradingPage />} />
-                  <Route path="/live-trading" element={<LiveTradingPage />} />
-                  <Route path="/audit-logs" element={<AuditLogsPage />} />
-                  <Route path="/academy" element={<TradingAcademyPage />} />
-                  <Route path="/profile" element={<ProfilePage />} />
-                  <Route path="/settings" element={<SettingsPage />} />
-                </Routes>
-              </AppShell>
-            </AuthGuard>
-          }
-        />
-      </Routes>
+          <Route
+            path="/*"
+            element={
+              <AuthGuard>
+                <AppShell>
+                  <Suspense fallback={<PageSuspenseFallback />}>
+                    <Routes>
+                      <Route path="/" element={<DashboardPage />} />
+                      <Route path="/pulse" element={<MarketPulsePage />} />
+                      <Route path="/bot" element={<BotControlPage />} />
+                      <Route path="/option-chain" element={<OptionChainPage />} />
+                      <Route path="/strategy/builder" element={<StrategyBuilderPage />} />
+                      <Route path="/backtest" element={<BacktestResultsPage />} />
+                      <Route path="/trade-auditor" element={<TradeAuditorPage />} />
+                      <Route path="/trade-auditor/:id" element={<TradeAuditorPage />} />
+                      <Route path="/paper-trading" element={<PaperTradingPage />} />
+                      <Route path="/live-trading" element={<LiveTradingPage />} />
+                      <Route path="/audit-logs" element={<AuditLogsPage />} />
+                      <Route path="/academy" element={<TradingAcademyPage />} />
+                      <Route path="/profile" element={<ProfilePage />} />
+                      <Route path="/settings" element={<SettingsPage />} />
+                    </Routes>
+                  </Suspense>
+                </AppShell>
+              </AuthGuard>
+            }
+          />
+        </Routes>
+      </Suspense>
     </AuthProvider>
   );
 }
