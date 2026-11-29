@@ -6,6 +6,47 @@ import { db } from '../db';
 import { candles1m, candlesResampled, instruments } from '../db/schema';
 import { authPlugin, requireAuth } from '../middleware/auth-middleware';
 
+interface RawUpstoxEquity {
+  segment?: string;
+  instrument_type?: string;
+  trading_symbol?: string;
+  name?: string;
+  instrument_key?: string;
+  last_price?: number;
+  lot_size?: number;
+  tick_size?: number;
+  security_type?: string;
+}
+
+const scannerCache = new Map<string, { fetchedAt: number; rows: RawUpstoxEquity[] }>();
+const SCANNER_TTL_MS = 15 * 60_000;
+
+async function getExchangeEquities(exchange: 'NSE' | 'BSE'): Promise<RawUpstoxEquity[]> {
+  const cached = scannerCache.get(exchange);
+  if (cached && Date.now() - cached.fetchedAt < SCANNER_TTL_MS) {
+    return cached.rows;
+  }
+
+  const url = `https://assets.upstox.com/market-quote/instruments/exchange/${exchange}.json.gz`;
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`Upstox ${exchange} master fetch failed: HTTP ${res.status}`);
+  }
+  const buf = await res.arrayBuffer();
+  const decompressed = Bun.gunzipSync(new Uint8Array(buf));
+  const all = JSON.parse(new TextDecoder().decode(decompressed)) as RawUpstoxEquity[];
+  const seg = exchange === 'NSE' ? 'NSE_EQ' : 'BSE_EQ';
+  const eq = all.filter(
+    (r) =>
+      r.segment === seg &&
+      (r.instrument_type === 'EQ' || r.instrument_type === 'SM' || r.instrument_type === 'BE') &&
+      r.trading_symbol &&
+      r.instrument_key,
+  );
+  scannerCache.set(exchange, { fetchedAt: Date.now(), rows: eq });
+  return eq;
+}
+
 export const marketDataRoutes = new Elysia({ prefix: '/api/market' })
   .use(authPlugin)
   .get('/sessions', async ({ userId, set }) => {
@@ -133,4 +174,65 @@ export const marketDataRoutes = new Elysia({ prefix: '/api/market' })
       }
     },
     { query: t.Object({ instrumentKey: t.String({ minLength: 1 }) }) },
+  )
+  .get(
+    '/scanner',
+    async ({ query, userId, set }) => {
+      if (!requireAuth(userId, set)) return { error: 'Unauthorized' };
+
+      const exchange = query.exchange === 'BSE' ? 'BSE' : 'NSE';
+      const category = query.category ?? 'penny';
+      const q = (query.q ?? '').trim().toUpperCase();
+      const limit = Math.min(100, Math.max(1, Number(query.limit ?? 40)));
+
+      try {
+        const equities = await getExchangeEquities(exchange);
+        const filtered = equities.filter((r) => {
+          const sym = (r.trading_symbol ?? '').toUpperCase();
+          const name = (r.name ?? '').toUpperCase();
+          if (q && !sym.includes(q) && !name.includes(q)) return false;
+
+          const ltp = Number(r.last_price ?? 0);
+          const lot = Number(r.lot_size ?? 1);
+          const isSmeOrBe = r.instrument_type === 'SM' || r.instrument_type === 'BE' || lot > 1;
+
+          if (category === 'penny') return ltp > 0 && ltp <= 150;
+          if (category === 'smallcap') return ltp > 150 && ltp <= 500;
+          if (category === 'midcap') return ltp > 500 && ltp <= 2000;
+          if (category === 'ipo') return isSmeOrBe || r.security_type === 'SM';
+          return true;
+        });
+
+        const items = filtered.slice(0, limit).map((r) => ({
+          symbol: r.trading_symbol!,
+          name: r.name ?? r.trading_symbol!,
+          instrumentKey: r.instrument_key!,
+          exchange,
+          segment: r.segment!,
+          instrumentType: r.instrument_type ?? 'EQ',
+          lastPrice: Number(r.last_price ?? 0),
+          lotSize: Number(r.lot_size ?? 1),
+          tickSize: Number(r.tick_size ?? 0.05),
+          isSme: r.instrument_type === 'SM' || Number(r.lot_size ?? 1) > 1,
+        }));
+
+        return { exchange, category, total: filtered.length, items };
+      } catch (err) {
+        return {
+          exchange,
+          category,
+          total: 0,
+          items: [],
+          error: err instanceof Error ? err.message : 'Scanner unavailable',
+        };
+      }
+    },
+    {
+      query: t.Object({
+        exchange: t.Optional(t.String()),
+        category: t.Optional(t.String()),
+        q: t.Optional(t.String()),
+        limit: t.Optional(t.String()),
+      }),
+    },
   );

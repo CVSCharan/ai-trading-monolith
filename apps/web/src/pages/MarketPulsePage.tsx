@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { Select } from '../components/ui/select';
 import { SkeletonTable } from '../components/ui/skeleton';
 import { QueryErrorState } from '../components/ui/query-feedback';
+import { MarketScannerCard } from '../components/MarketScannerCard';
 import { fetchJson } from '../lib/api';
 
 interface NewsItem {
@@ -91,6 +92,26 @@ export function MarketPulsePage() {
   const items = newsData?.items ?? [];
   const pinnedSymbols = newsData?.pinnedSymbols ?? ['NIFTY', 'BANKNIFTY'];
   const brief = briefData?.brief;
+
+  const { data: forecastData } = useQuery<{
+    available: boolean;
+    reason?: string;
+    symbol: string;
+    timeframe: string;
+    candlesAvailable: number;
+    engine?: string;
+    lastClose?: number;
+    p10?: number;
+    p50?: number;
+    p90?: number;
+    expectedReturnPct?: number;
+    coneWidthPct?: number;
+    bias?: string;
+  }>({
+    queryKey: ['kronos-forecast', 'NIFTY', '15m'],
+    queryFn: () => fetchJson('/api/ai/forecast?symbol=NIFTY&timeframe=15m&horizon=12', { credentials: 'include' }),
+    refetchInterval: 60_000,
+  });
 
   const sentimentBadge = (s: string) => {
     if (s === 'BULLISH') return <Badge variant="success">BULLISH</Badge>;
@@ -259,6 +280,58 @@ export function MarketPulsePage() {
           ))}
         </div>
       )}
+
+      {/* Kronos AI Probabilistic Forecast Cone (Fail-Open Sidecar) */}
+      <Card className="border-indigo-500/20 bg-slate-900/75">
+        <CardHeader className="flex-row items-center justify-between space-y-0">
+          <div>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Sparkles className="h-4 w-4 text-indigo-400" />
+              Kronos AI Forecast Cone (NIFTY · 15m)
+            </CardTitle>
+            <CardDescription>
+              Isolated Python sidecar (`KRONOS_API_URL`) — probabilistic P10/P50/P90 range
+            </CardDescription>
+          </div>
+          <Badge variant={forecastData?.available ? 'success' : 'default'}>
+            {forecastData?.available ? forecastData.bias ?? 'ONLINE' : 'STANDBY'}
+          </Badge>
+        </CardHeader>
+        <CardContent>
+          {forecastData?.available ? (
+            <div className="grid gap-3 sm:grid-cols-4 text-xs font-mono">
+              <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+                <div className="text-slate-400">Last Close</div>
+                <div className="mt-1 text-base font-semibold text-white">₹{forecastData.lastClose?.toFixed(2)}</div>
+              </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+                <div className="text-slate-400">Median Target (P50)</div>
+                <div className="mt-1 text-base font-semibold text-sky-400">
+                  ₹{forecastData.p50?.toFixed(2)} ({(forecastData.expectedReturnPct ?? 0) >= 0 ? '+' : ''}
+                  {forecastData.expectedReturnPct?.toFixed(2)}%)
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+                <div className="text-slate-400">P10 – P90 Band</div>
+                <div className="mt-1 text-sm font-semibold text-slate-200">
+                  ₹{forecastData.p10?.toFixed(0)} – ₹{forecastData.p90?.toFixed(0)}
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+                <div className="text-slate-400">Engine</div>
+                <div className="mt-1 text-xs text-indigo-300 truncate">{forecastData.engine}</div>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-400">
+              {forecastData?.reason ?? 'Start services/kronos-api (port 8002) and set KRONOS_API_URL to enable live probabilistic cones.'}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Live NSE/BSE Penny Stocks, Smallcaps & New Listings Scanner */}
+      <MarketScannerCard />
     </div>
   );
 }
