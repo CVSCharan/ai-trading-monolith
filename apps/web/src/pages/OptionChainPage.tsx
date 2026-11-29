@@ -70,8 +70,8 @@ export function OptionChainPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-end gap-2.5 rounded-xl border border-slate-800/85 bg-slate-900/60 p-2.5">
-          <div>
+        <div className="flex flex-wrap items-end gap-2.5 w-full sm:w-auto rounded-xl border border-slate-800/85 bg-slate-900/60 p-2.5">
+          <div className="w-full sm:w-auto">
             <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-slate-400">
               Underlying
             </label>
@@ -79,7 +79,7 @@ export function OptionChainPage() {
               aria-label="Underlying index"
               value={instrumentKey}
               onChange={(e) => setInstrumentKey(e.target.value)}
-              className="h-8 w-36 text-xs"
+              className="h-8 w-full sm:w-36 text-xs"
             >
               {UNDERLYINGS.map((u) => (
                 <option key={u.key} value={u.key}>
@@ -89,7 +89,7 @@ export function OptionChainPage() {
             </Select>
           </div>
 
-          <div>
+          <div className="w-full sm:w-auto">
             <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-slate-400">
               Expiry
             </label>
@@ -98,7 +98,7 @@ export function OptionChainPage() {
               aria-label="Expiry date"
               value={expiryDate}
               onChange={(e) => setExpiryDate(e.target.value)}
-              className="h-8 w-36 text-xs"
+              className="h-8 w-full sm:w-36 text-xs"
             />
           </div>
 

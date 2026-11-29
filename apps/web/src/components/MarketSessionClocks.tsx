@@ -179,7 +179,7 @@ export function MarketClockHeaderPill() {
         </div>
       </PopoverTrigger>
 
-      <PopoverContent align="end" className="w-80 sm:w-96 p-3">
+      <PopoverContent align="end" className="w-[calc(100vw-2rem)] sm:w-96 p-3">
         <div className="flex items-center justify-between border-b border-slate-800 pb-2 mb-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-white">
             <Globe className="h-3.5 w-3.5 text-sky-400" />

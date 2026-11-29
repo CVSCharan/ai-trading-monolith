@@ -98,7 +98,7 @@ export function TradeContextPanel({ trade }: { trade: TradeContextData | null })
         <CardHeader>
           <CardTitle>Greeks &amp; IV Snapshot</CardTitle>
         </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-2 text-xs">
+        <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
           <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-2">
             <div className="text-slate-400">Delta (Δ)</div>
             <div className="font-mono tabular-nums text-slate-100">

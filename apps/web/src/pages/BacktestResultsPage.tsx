@@ -344,7 +344,7 @@ export function BacktestResultsPage() {
               <Link
                 key={t.id}
                 to={`/trade-auditor/${t.id}`}
-                className="flex items-center justify-between rounded-lg border border-slate-800 px-4 py-2 text-sm hover:bg-slate-800/60"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 px-4 py-2 text-sm hover:bg-slate-800/60"
               >
                 <span className="text-white">#{t.tradeNum} · {t.optionSymbol} ({t.side})</span>
                 <span className={Number(t.netPnl ?? 0) >= 0 ? 'text-emerald-400' : 'text-red-400'}>

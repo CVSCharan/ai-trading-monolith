@@ -332,7 +332,7 @@ export function DashboardPage() {
           </CardHeader>
           <CardContent>
             {analytics && analytics.totalTrades > 0 ? (
-              <div className="grid grid-cols-2 gap-3 text-xs font-mono tabular-nums">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono tabular-nums">
                 <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
                   <div className="font-sans text-slate-400">Expectancy / Trade</div>
                   <div className={`mt-1 text-base font-semibold ${analytics.expectancy >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>

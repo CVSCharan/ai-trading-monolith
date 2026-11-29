@@ -281,7 +281,7 @@ export function PaperTradingPage() {
             ) : (
               <div className="space-y-2 text-sm">
                 {positions.map((p) => (
-                  <div key={p['id']} className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 px-3 py-2">
+                  <div key={p['id']} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 px-3 py-2">
                     <div>
                       <span className="font-mono font-medium text-white">{p['optionSymbol']}</span>
                       <span className="ml-2 text-xs text-slate-400">
