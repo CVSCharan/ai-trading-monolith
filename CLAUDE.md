@@ -38,7 +38,7 @@
 | Document | Status |
 |----------|--------|
 | `docs/project-plan.md` | Authoritative |
-| `docs/architecture.md` | Draft (needs updates for long-lived process, split trade tables) |
+| `docs/architecture.md` | Authoritative (v2.1 — static-IP engine, Postgres NOTIFY, rate limiter) |
 | `docs/strategy-docs-v2.md` | Authoritative (with open issues noted) |
 | `docs/phase1-spec.md` | Authoritative for Phase 1 |
 | `docs/decisions.md` | Authoritative for architectural decisions |

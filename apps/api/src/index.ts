@@ -39,6 +39,9 @@ const app = new Elysia()
   .derive(({ request, set }) => {
     const requestId = request.headers.get('x-request-id') ?? crypto.randomUUID();
     set.headers['x-request-id'] = requestId;
+    set.headers['x-content-type-options'] = 'nosniff';
+    set.headers['x-frame-options'] = 'DENY';
+    set.headers['referrer-policy'] = 'strict-origin-when-cross-origin';
     return { requestId };
   })
   .onError(({ code, error, requestId, request, set }) => {
