@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import type pino from 'pino';
-import type { Signal, StreamingSignalGenerator, CandleResampled } from '@groww-trading/strategy-core';
+import {
+  calculatePositionSize,
+  StreamingATR,
+  type Signal,
+  type StreamingSignalGenerator,
+  type CandleResampled,
+} from '@groww-trading/strategy-core';
 import type { Instrument } from '@groww-trading/shared';
 import type { GrowwClient } from './groww-client';
 import { livePositions, liveFills } from '../../../api/src/db/schema';
@@ -12,6 +18,8 @@ export interface LiveRiskConfig {
   maxOpenPositions: number;
   maxLotsPerOrder: number;
   lotSize: number;
+  perTradeRiskPct?: number; // Enables ATR-based dynamic sizing when > 0
+  atrPeriod?: number;
   squareOffMinutesIST?: number; // default 15:00 = 900
   shortOptionStopLossPct?: number; // default 100 (% rise in short option premium)
   longOptionStopLossPct?: number; // optional (% drop in long option premium)
@@ -21,6 +29,8 @@ export interface LivePositionState {
   id: string;
   userId: string;
   optionSymbol: string;
+  exchange?: 'NSE' | 'NFO';
+  product?: 'MIS' | 'NRML' | 'CNC';
   side: 'BUY' | 'SELL';
   targetQuantity: number;
   filledQuantity: number;
@@ -66,6 +76,7 @@ export class LiveTradingEngine {
   private logger: pino.Logger;
   private positions = new Map<string, LivePositionState>();
   private idempotencyStore = new Map<string, LiveOrderResponse>();
+  private atrTrackers = new Map<string, StreamingATR>();
   private dailyRealizedPnl = 0;
 
   constructor(
@@ -271,11 +282,14 @@ export class LiveTradingEngine {
             'Submitting exit order to close existing leg on reversal signal'
           );
 
+          const closeExchange = openPos.exchange ?? 'NFO';
           const orderProduct =
-            (signal.metadata?.['productType'] as 'MIS' | 'NRML' | 'CNC' | undefined) ?? 'MIS';
+            openPos.product ??
+            (signal.metadata?.['productType'] as 'MIS' | 'NRML' | 'CNC' | undefined) ??
+            'MIS';
           const closeRaw = (await this.growwClient.placeOrder({
             symbol: openPos.optionSymbol,
-            exchange: 'NFO',
+            exchange: closeExchange,
             quantity: closeQty,
             side: closeSide,
             orderType: 'LIMIT',
@@ -354,11 +368,13 @@ export class LiveTradingEngine {
     const bufferMultiplier = side === 'BUY' ? 1.01 : 0.99;
     const limitPrice = Number((optionPrice * bufferMultiplier).toFixed(2));
 
+    const orderExchange: 'NSE' | 'NFO' =
+      signal.metadata?.['contractType'] === 'EQUITY_CASH' ? 'NSE' : 'NFO';
     const orderProduct =
       (signal.metadata?.['productType'] as 'MIS' | 'NRML' | 'CNC' | undefined) ?? 'MIS';
     const raw = (await this.growwClient.placeOrder({
       symbol,
-      exchange: 'NFO',
+      exchange: orderExchange,
       quantity: orderQuantity,
       side,
       orderType: 'LIMIT',
@@ -380,6 +396,8 @@ export class LiveTradingEngine {
         id: orderId,
         userId,
         optionSymbol: symbol,
+        exchange: orderExchange,
+        product: orderProduct,
         side,
         targetQuantity: orderQuantity,
         filledQuantity: 0,
@@ -612,12 +630,12 @@ export class LiveTradingEngine {
 
     const raw = (await this.growwClient.placeOrder({
       symbol: pos.optionSymbol,
-      exchange: 'NFO',
+      exchange: pos.exchange ?? 'NFO',
       quantity: qty,
       side: closeSide,
       orderType: 'LIMIT',
       price: limitPrice,
-      product: 'MIS',
+      product: pos.product ?? 'MIS',
       validity: 'DAY',
     })) as { orderId?: string; id?: string } | undefined;
 
@@ -731,6 +749,18 @@ export class LiveTradingEngine {
     },
     optionPriceLookup?: (signal: Signal) => Promise<number | undefined> | number | undefined
   ): Promise<Signal[]> {
+    const atrKey = `${userId}:${closedBar.instrumentId}:${closedBar.timeframe}`;
+    let atrTracker = this.atrTrackers.get(atrKey);
+    if (!atrTracker) {
+      atrTracker = new StreamingATR(risk.atrPeriod ?? 14);
+      this.atrTrackers.set(atrKey, atrTracker);
+    }
+    const currentAtr = atrTracker.add({
+      high: closedBar.high,
+      low: closedBar.low,
+      close: closedBar.close,
+    });
+
     const signals: Signal[] = generator.processBar(closedBar, null);
     for (const sig of signals) {
       const idempotencyKey = `${userId}-${sig.optionSymbol}-${sig.signalType}-${closedBar.barTime.getTime()}`;
@@ -746,12 +776,26 @@ export class LiveTradingEngine {
         this.logger.error({ userId, symbol: sig.optionSymbol }, 'Live signal rejected: no valid option premium is available');
         continue;
       }
+
+      const sizedQty =
+        risk.perTradeRiskPct && risk.perTradeRiskPct > 0
+          ? calculatePositionSize({
+              capital: risk.capital,
+              perTradeRiskPct: risk.perTradeRiskPct,
+              atr: Number.isFinite(currentAtr) ? currentAtr : null,
+              estimatedPremium: optionPrice,
+              lotSize: risk.lotSize,
+              minLots: 1,
+              maxLots: risk.maxLotsPerOrder,
+            }).quantity
+          : risk.lotSize;
+
       await this.placeOrder(
         userId,
         sig,
         risk,
         idempotencyKey,
-        risk.lotSize,
+        sizedQty,
         optionPrice,
         closedBar.barTime
       );

@@ -1,8 +1,10 @@
 import { Elysia } from 'elysia';
 import { z } from 'zod';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, lte } from 'drizzle-orm';
+import { runWalkForwardAnalysis, type BacktestConfig, type CandleResampled } from '@groww-trading/strategy-core';
+import type { Instrument, StrategyConfig } from '@groww-trading/shared';
 import { db } from '../db';
-import { backtestRuns, backtestTrades, strategies } from '../db/schema';
+import { backtestRuns, backtestTrades, candlesResampled, instruments, strategies } from '../db/schema';
 import { authPlugin, requireAuth } from '../middleware/auth-middleware';
 import { logAuditEvent } from '../middleware/audit-middleware';
 
@@ -163,4 +165,122 @@ export const backtestRoutes = new Elysia({ prefix: '/api/backtest' })
     }
 
     return { equityCurve };
+  })
+  .post('/walk-forward', async ({ body, userId, set }) => {
+    if (!requireAuth(userId, set)) return { error: 'Unauthorized' };
+
+    const parsed = RunBacktestSchema.extend({
+      inSampleBars: z.number().int().min(40).default(150),
+      outOfSampleBars: z.number().int().min(20).default(50),
+    }).safeParse(body);
+    if (!parsed.success) {
+      set.status = 400;
+      return { error: 'Validation failed', details: parsed.error.flatten() };
+    }
+
+    const [strategy] = await db
+      .select()
+      .from(strategies)
+      .where(and(eq(strategies.id, parsed.data.strategyId), eq(strategies.userId, userId)))
+      .limit(1);
+
+    if (!strategy) {
+      set.status = 404;
+      return { error: 'Strategy not found' };
+    }
+
+    const activeInstruments = await db.select().from(instruments).where(eq(instruments.isActive, true));
+    const indexInst = activeInstruments.find(
+      (i) => i.symbol === strategy.underlyingSymbol && i.instrumentType === 'INDEX',
+    );
+    if (!indexInst) {
+      set.status = 400;
+      return { error: `Index instrument not found for ${strategy.underlyingSymbol}` };
+    }
+
+    const startDt = new Date(`${parsed.data.startDate}T00:00:00.000+05:30`);
+    const endDt = new Date(`${parsed.data.endDate}T23:59:59.999+05:30`);
+    const dbCandles = await db
+      .select()
+      .from(candlesResampled)
+      .where(
+        and(
+          eq(candlesResampled.instrumentId, indexInst.id),
+          eq(candlesResampled.timeframe, strategy.timeframe),
+          gte(candlesResampled.barTime, startDt),
+          lte(candlesResampled.barTime, endDt),
+        ),
+      )
+      .orderBy(asc(candlesResampled.barTime));
+
+    const spotCandles: CandleResampled[] = dbCandles.map((c) => ({
+      instrumentId: c.instrumentId,
+      timeframe: c.timeframe,
+      barTime: c.barTime,
+      open: Number(c.open),
+      high: Number(c.high),
+      low: Number(c.low),
+      close: Number(c.close),
+      volume: c.volume,
+      oi: c.oi ?? undefined,
+    }));
+
+    const mappedInstruments: Instrument[] = activeInstruments.map((i) => ({
+      id: i.id,
+      symbol: i.symbol,
+      instrumentType: i.instrumentType,
+      lotSize: i.lotSize,
+      tickSize: Number(i.tickSize ?? 0.05),
+      strikeStep: i.strikeStep ?? 50,
+      underlyingSymbol: i.underlyingSymbol ?? undefined,
+      strikePrice: i.strikePrice ? Number(i.strikePrice) : undefined,
+      optionType: i.optionType ?? undefined,
+      expiryDate: i.expiryDate ? new Date(i.expiryDate) : undefined,
+      expiryType: (i.expiryType ?? undefined) as Instrument['expiryType'],
+      validFrom: new Date(i.validFrom),
+      validTo: i.validTo ? new Date(i.validTo) : null,
+      growwToken: i.growwToken ?? '',
+      isActive: Boolean(i.isActive),
+    }));
+
+    const riskJson = (strategy.riskParams ?? {}) as Record<string, unknown>;
+    const strategyConfig: StrategyConfig = {
+      id: strategy.id,
+      name: strategy.name,
+      underlyingSymbol: strategy.underlyingSymbol as StrategyConfig['underlyingSymbol'],
+      timeframe: strategy.timeframe as StrategyConfig['timeframe'],
+      entryWindow: {
+        start: String(strategy.entryStartTime).slice(0, 5),
+        end: String(strategy.entryEndTime).slice(0, 5),
+      },
+      exitTime: String(strategy.exitTime).slice(0, 5),
+      executionMode: strategy.executionMode as StrategyConfig['executionMode'],
+      strikeOffset: strategy.strikeOffset ?? 5,
+      lots: strategy.lots ?? 1,
+      expiryPreference: (strategy.expiryPreference ?? 'WEEKLY') as 'WEEKLY' | 'MONTHLY',
+      avoidExpiryDays: strategy.avoidExpiryDays ?? 2,
+      risk: {
+        maxDailyLossPct: Number(riskJson['maxDailyLossPct'] ?? 2),
+        maxPositions: Number(riskJson['maxPositions'] ?? 3),
+        maxPositionsPerStrategy: Number(riskJson['maxPositionsPerStrategy'] ?? 1),
+        perTradeRiskPct: Number(riskJson['perTradeRiskPct'] ?? 1),
+        shortOptionStopLossPct: Number(riskJson['shortOptionStopLossPct'] ?? 100),
+        blockedPeriods: Array.isArray(riskJson['blockedPeriods']) ? (riskJson['blockedPeriods'] as string[]) : [],
+      },
+    };
+
+    const btConfig: BacktestConfig = {
+      strategyId: strategy.id,
+      startDate: startDt,
+      endDate: endDt,
+      initialCapital: parsed.data.initialCapital,
+      configSnapshot: strategyConfig,
+    };
+
+    const report = runWalkForwardAnalysis(btConfig, spotCandles, mappedInstruments, {
+      inSampleBars: parsed.data.inSampleBars,
+      outOfSampleBars: parsed.data.outOfSampleBars,
+    });
+
+    return { report, totalCandles: spotCandles.length };
   });

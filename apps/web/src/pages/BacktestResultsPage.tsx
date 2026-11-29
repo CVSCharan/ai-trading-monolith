@@ -67,6 +67,34 @@ export function BacktestResultsPage() {
     },
   });
 
+  const walkForwardMutation = useMutation({
+    mutationFn: () =>
+      fetchJson<{
+        totalCandles: number;
+        report: {
+          windows: Array<{
+            windowIndex: number;
+            inSampleNetPnl: number;
+            outOfSampleNetPnl: number;
+            efficiencyRatio: number;
+          }>;
+          avgEfficiencyRatio: number;
+          overallOosNetPnl: number;
+          isRobust: boolean;
+        };
+      }>('/api/backtest/walk-forward', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          strategyId: effectiveStrategyId,
+          startDate,
+          endDate,
+          initialCapital: 1_000_000,
+        }),
+      }),
+  });
+
   const promoteMutation = useMutation({
     mutationFn: () =>
       fetchJson('/api/paper/start', {
@@ -157,15 +185,70 @@ export function BacktestResultsPage() {
             onChange={(e) => setEndDate(e.target.value)}
           />
 
-          <Button
-            variant="primary"
-            onClick={() => runMutation.mutate()}
-            disabled={!effectiveStrategyId || runMutation.isPending}
-          >
-            {runMutation.isPending ? 'Enqueuing...' : 'Run Backtest'}
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant="primary"
+              onClick={() => runMutation.mutate()}
+              disabled={!effectiveStrategyId || runMutation.isPending}
+            >
+              {runMutation.isPending ? 'Enqueuing...' : 'Run Backtest'}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => walkForwardMutation.mutate()}
+              disabled={!effectiveStrategyId || walkForwardMutation.isPending}
+            >
+              {walkForwardMutation.isPending ? 'Validating...' : 'Walk-Forward OOS'}
+            </Button>
+          </div>
         </CardContent>
       </Card>
+
+      {walkForwardMutation.data?.report && (
+        <Card className="border-sky-500/30 bg-slate-900/75">
+          <CardHeader className="flex-row items-center justify-between space-y-0">
+            <CardTitle className="text-base">
+              Walk-Forward Out-of-Sample Validation ({walkForwardMutation.data.totalCandles} candles)
+            </CardTitle>
+            <span
+              className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
+                walkForwardMutation.data.report.isRobust
+                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                  : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+              }`}
+            >
+              {walkForwardMutation.data.report.isRobust ? 'ROBUST (WFE ≥ 0.50)' : 'OVERFIT WARNING'}
+            </span>
+          </CardHeader>
+          <CardContent className="space-y-3 text-xs font-mono">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded border border-slate-800 p-3">
+                <div className="text-slate-400">Avg Efficiency (WFE)</div>
+                <div className="mt-1 text-base font-semibold text-sky-400">
+                  {walkForwardMutation.data.report.avgEfficiencyRatio.toFixed(2)}
+                </div>
+              </div>
+              <div className="rounded border border-slate-800 p-3">
+                <div className="text-slate-400">Overall OOS Net P&amp;L</div>
+                <div
+                  className={`mt-1 text-base font-semibold ${
+                    walkForwardMutation.data.report.overallOosNetPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                  }`}
+                >
+                  {walkForwardMutation.data.report.overallOosNetPnl >= 0 ? '+' : ''}₹
+                  {walkForwardMutation.data.report.overallOosNetPnl.toFixed(2)}
+                </div>
+              </div>
+              <div className="rounded border border-slate-800 p-3">
+                <div className="text-slate-400">Rolling Windows</div>
+                <div className="mt-1 text-base font-semibold text-white">
+                  {walkForwardMutation.data.report.windows.length}
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {(runMutation.isPending || (runId && isRunLoading) || runData?.run?.status === 'running') && !runError && (
         <div className="space-y-4">

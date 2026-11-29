@@ -9,6 +9,7 @@ import { userRoutes } from '../src/routes/user';
 import { growwRoutes } from '../src/routes/groww';
 import { upstoxRoutes } from '../src/routes/upstox';
 import { aiRoutes } from '../src/routes/ai';
+import { backtestRoutes } from '../src/routes/backtest';
 import { enforceRateLimit } from '../src/middleware/rate-limit-middleware';
 
 describe('Control Plane & API Smoke Suite (GAP-07 / S6-012)', () => {
@@ -51,6 +52,13 @@ describe('Control Plane & API Smoke Suite (GAP-07 / S6-012)', () => {
       upstoxRoutes.handle(new Request('http://localhost/api/upstox/margins')),
       marketDataRoutes.handle(new Request('http://localhost/api/market/scanner')),
       aiRoutes.handle(new Request('http://localhost/api/ai/forecast')),
+      backtestRoutes.handle(
+        new Request('http://localhost/api/backtest/walk-forward', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        }),
+      ),
     ];
     const responses = await Promise.all(endpoints);
     for (const res of responses) {

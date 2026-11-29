@@ -52,16 +52,15 @@ Auditing every hop from UI $\rightarrow$ API $\rightarrow$ Engine $\rightarrow$ 
 4. **Multi-Universe Scanner & Backfill:** `/api/market/scanner` (Penny Stocks, Smallcaps, SME/New IPOs) in `MarketPulsePage`, plus `scripts/backfill-nse-candles.ts` for paginated Jan 2022+ downloads.
 5. **Kronos AI UI Integration:** `GET /api/ai/forecast` $\rightarrow$ `services/kronos-api` $\rightarrow$ `MarketPulsePage` Forecast Cone card (fail-open).
 
-### ⚠️ Gaps Found in the Complete Flow (Actionable Fixes)
-1. **Live `EQUITY_CASH` (`CNC` / Penny / IPO) Exchange Routing in `LiveTradingEngine`:**
-   - **Finding:** `apps/engine/src/services/live-trading.ts` currently hardcodes `exchange: 'NFO'` when calling `growwClient.placeOrder()`.
-   - **Impact:** Live `FUTURES` and `OPTIONS` work on `NFO`, **but live `EQUITY_CASH` (`CNC` penny/IPO) orders would be rejected by Groww unless `exchange` switches to `'NSE'` when `contractType === 'EQUITY_CASH'`.**
-2. **Engine-Side Kronos AI Confluence Hook:**
-   - **Finding:** `KRONOS_API_URL` is currently queried by `apps/api` (`GET /api/ai/forecast`) for the UI, **not yet consulted by `apps/engine`** as an optional pre-trade confidence filter.
-3. **Runtime Wiring for `GAP-16` (ATR Position Sizer) & `GAP-17` (Walk-Forward UI):**
-   - **Finding:** `calculatePositionSize()` and `runWalkForwardAnalysis()` are implemented and unit-tested in `packages/strategy-core`, **but not yet wired** into `apps/engine` dynamic lot sizing or `BacktestResultsPage.tsx`.
-4. **API News Brief Webhook Fan-Out:**
-   - **Finding:** `apps/engine` (`AlertingService`) dispatches `ALERT_WEBHOOK_URL` / Telegram on trades, price alerts, and market sessions, **while `apps/api` (`news-scheduler.ts`)** stores `08:30` / `15:35` briefs in PostgreSQL without forwarding them to `ALERT_WEBHOOK_URL` / n8n.
+### ⚠️ Gaps Found & Remediated in the Complete Flow
+1. **Live `EQUITY_CASH` (`CNC` / Penny / IPO) Exchange Routing (`✅ Fixed`):**
+   - `LiveTradingEngine` now routes `contractType === 'EQUITY_CASH'` to `exchange: 'NSE'` (and `OPTIONS`/`FUTURES` to `'NFO'`) with `product: 'MIS' | 'NRML' | 'CNC'`.
+2. **Engine-Side Kronos AI Confluence Hook (`⏳ Optional Phase 2`):**
+   - `KRONOS_API_URL` is wired for the UI (`GET /api/ai/forecast`), while `apps/engine` awaits Kaggle NSE OOS validation before gating live entries.
+3. **Runtime Wiring for `GAP-16` & `GAP-17` (`✅ Fixed`):**
+   - Wired `StreamingATR` + `calculatePositionSize()` into `LiveTradingEngine.onBarClose()` and exposed `POST /api/backtest/walk-forward` + UI validation card in `BacktestResultsPage.tsx`.
+4. **API News Brief Webhook Fan-Out (`⏳ Optional`):**
+   - `apps/engine` (`AlertingService`) sends webhooks to `ALERT_WEBHOOK_URL` / Telegram, whereas `apps/api` (`news-scheduler.ts`) stores `08:30` / `15:35` briefs in PostgreSQL.
 
 ---
 
