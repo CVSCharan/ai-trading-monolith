@@ -51,6 +51,8 @@ Auditing every hop from UI $\rightarrow$ API $\rightarrow$ Engine $\rightarrow$ 
 3. **Broker Account & Portfolio Views:** `/api/groww/{margins,holdings,positions}`, `/api/upstox/{margins,holdings,positions}`, and `/api/trades/analytics` wired into `LiveTradingPage` and `DashboardPage`.
 4. **Multi-Universe Scanner & Backfill:** `/api/market/scanner` (Penny Stocks, Smallcaps, SME/New IPOs) in `MarketPulsePage`, plus `scripts/backfill-nse-candles.ts` for paginated Jan 2022+ downloads.
 5. **Kronos AI UI Integration:** `GET /api/ai/forecast` $\rightarrow$ `services/kronos-api` $\rightarrow$ `MarketPulsePage` Forecast Cone card (fail-open).
+6. **Engine Heartbeat Watchdog & Circuit Breaker (`✅ Wired`):** 5-second watchdog in `apps/api/src/services/engine-watchdog.ts`, WebSocket channel `engine_status`, global `EngineCircuitBreakerBanner.tsx` in `AppShell.tsx`, and automatic 503 order rejection when the engine is disconnected.
+7. **Identifier-First Passkeys & Device Registry (`✅ Wired`):** Google/Upstox-style email-first WebAuthn authentication (`LoginPage.tsx`) with automatic biometric trigger, plus FCM-ready `user_devices` table tracking device IDs and sessions.
 
 ### ⚠️ Gaps Found & Remediated in the Complete Flow
 1. **Live `EQUITY_CASH` (`CNC` / Penny / IPO) Exchange Routing (`✅ Fixed`):**
@@ -66,5 +68,5 @@ Auditing every hop from UI $\rightarrow$ API $\rightarrow$ Engine $\rightarrow$ 
 
 ## 4. Next Optional Hardening
 1. **Wire `KRONOS_API_URL` confluence check** into `apps/engine` once Upstox KYC approves and Kaggle NSE OOS benchmarks pass.
-2. **Add `apps/engine` PostgreSQL single-leader advisory lock & PITR WAL archiving** per [Disaster Recovery Strategy](./disaster-recovery.md).
-3. **Add `user_devices` (`X-Device-Id` + `fcmToken`) registry** per [Authentication, Passkeys & Sessions](./auth-passkeys-and-sessions.md).
+2. **Add `apps/engine` PostgreSQL single-leader advisory lock** (Split-brain prevention) per [Disaster Prevention, Management & Recovery (DP/DM/DR)](./disaster-recovery.md).
+3. **PITR WAL archiving to S3/GCS** for cold database restoration drills.

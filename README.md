@@ -38,7 +38,7 @@ ai-trading-monolith/
 - [Final Audit Verdict](docs/audit-verdict.md) — Subsystem scorecard, remaining gaps & recommended enhancements
 - [Kronos AI + NSE ML Pipeline](docs/kronos-ai-pipeline.md) — Free GPU (Kaggle `T4 × 2`) fine-tuning, NSE LightGBM meta-model & real-cash rollout gates
 - [Authentication, Passkeys & Sessions](docs/auth-passkeys-and-sessions.md) — Device-aware WebAuthn Passkeys (Face ID / Touch ID / Windows Hello), TOTP 2FA, session lifetimes & device strategy
-- [Disaster Recovery Strategy](docs/disaster-recovery.md) — RPO/RTO targets, startup reconciliation, PostgreSQL PITR, key escrowing & failover drills
+- [Disaster Prevention, Management & Recovery (DP/DM/DR)](docs/disaster-recovery.md) — 3-pillar resilience architecture: split-brain prevention, engine dead-man switch circuit breaker, startup reconciliation, and WAL PITR
 - [Strategy & Discipline Roadmap](docs/strategy-and-discipline-roadmap.md) — Strategy execution discipline & trader workflow enhancements
 
 ## Quick Start
