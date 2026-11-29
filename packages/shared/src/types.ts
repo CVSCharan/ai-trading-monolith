@@ -5,6 +5,8 @@
 import type {
   Timeframe,
   ExecutionMode,
+  ProductType,
+  ContractType,
   SignalType,
   TradeSide,
   OrderSide,
@@ -118,6 +120,8 @@ export interface StrategyConfig {
   };
   exitTime: string;  // "15:00"
   executionMode: ExecutionMode;
+  productType?: ProductType; // Defaults to 'MIS' (intraday 15:00 square-off); 'NRML' / 'CNC' allow overnight
+  contractType?: ContractType; // Defaults to 'OPTIONS'; supports 'FUTURES' and 'EQUITY_CASH'
   strikeOffset: number;     // Strikes from ATM (5 = 250 pts for NIFTY)
   lots: number;             // 1
   expiryPreference: 'WEEKLY' | 'MONTHLY';

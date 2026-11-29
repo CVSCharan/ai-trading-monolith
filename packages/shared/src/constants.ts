@@ -27,6 +27,12 @@ export const EXECUTION_MODES = [
 
 export type ExecutionMode = typeof EXECUTION_MODES[number];
 
+export const PRODUCT_TYPES = ['MIS', 'NRML', 'CNC'] as const;
+export type ProductType = typeof PRODUCT_TYPES[number];
+
+export const CONTRACT_TYPES = ['OPTIONS', 'FUTURES', 'EQUITY_CASH'] as const;
+export type ContractType = typeof CONTRACT_TYPES[number];
+
 export const SIGNAL_TYPES = ['BUY', 'SELL'] as const;
 export type SignalType = typeof SIGNAL_TYPES[number];
 

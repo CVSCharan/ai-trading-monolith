@@ -30,6 +30,8 @@ export function StrategyBuilderPage() {
   const [entryEndTime, setEntryEndTime] = useState('11:30');
   const [strategyTemplate, setStrategyTemplate] = useState<'EMA_9_21' | 'ORB_BREAKOUT' | 'VWAP_PULLBACK' | 'RSI_MEAN_REVERSION'>('EMA_9_21');
   const [assetClass, setAssetClass] = useState<'INDEX_OPTIONS' | 'EQUITY_CASH'>('INDEX_OPTIONS');
+  const [contractType, setContractType] = useState<'OPTIONS' | 'FUTURES' | 'EQUITY_CASH'>('OPTIONS');
+  const [productType, setProductType] = useState<'MIS' | 'NRML' | 'CNC'>('MIS');
   const [lots, setLots] = useState(1);
 
   const { data, error, refetch } = useQuery<{ strategies: StrategyRow[] }>({
@@ -59,7 +61,9 @@ export function StrategyBuilderPage() {
             blockedPeriods: ['09:15-09:30', '15:15-15:30'],
             shortOptionStopLossPct: 100,
             strategyTemplate,
-            assetClass,
+            assetClass: contractType === 'EQUITY_CASH' ? 'EQUITY_CASH' : assetClass,
+            contractType,
+            productType,
           },
         }),
       }),
@@ -141,14 +145,32 @@ export function StrategyBuilderPage() {
           </label>
 
           <label className="text-xs text-slate-400">
-            Asset Class
+            Instrument &amp; Segment
             <Select
-              value={assetClass}
-              onChange={(e) => setAssetClass(e.target.value as 'INDEX_OPTIONS' | 'EQUITY_CASH')}
+              value={contractType}
+              onChange={(e) => {
+                const val = e.target.value as 'OPTIONS' | 'FUTURES' | 'EQUITY_CASH';
+                setContractType(val);
+                setAssetClass(val === 'EQUITY_CASH' ? 'EQUITY_CASH' : 'INDEX_OPTIONS');
+              }}
               className="mt-1"
             >
-              <option value="INDEX_OPTIONS">Index Options (NFO)</option>
+              <option value="OPTIONS">Options (CE / PE · NFO)</option>
+              <option value="FUTURES">Futures (FUT · NFO)</option>
               <option value="EQUITY_CASH">Cash Equity (NSE Stocks)</option>
+            </Select>
+          </label>
+
+          <label className="text-xs text-slate-400">
+            Product / Holding Horizon
+            <Select
+              value={productType}
+              onChange={(e) => setProductType(e.target.value as 'MIS' | 'NRML' | 'CNC')}
+              className="mt-1"
+            >
+              <option value="MIS">MIS — Intraday (15:00 IST Square-Off)</option>
+              <option value="NRML">NRML — Positional F&amp;O (Overnight)</option>
+              <option value="CNC">CNC — Equity Delivery (Holdings)</option>
             </Select>
           </label>
 

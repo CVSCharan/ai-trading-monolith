@@ -27,7 +27,42 @@ import {
   shouldExitOnCrossover,
 } from '../indicators/crossover';
 import { getBarCloseTimeIST, timeframeToMinutes } from '../indicators/resample';
-import { selectStrike } from '../execution/instrument-resolver';
+import { selectStrike, resolveFuturesInstrument } from '../execution/instrument-resolver';
+
+function resolveContractForSignal(
+  spotPrice: number,
+  signalType: SignalType,
+  config: StrategyConfig,
+  instruments: Instrument[],
+  barCloseTime: Date,
+): { strike: number; optionType: OptionType; optionSymbol: string; expiryDate: Date } {
+  if (config.contractType === 'FUTURES') {
+    const fut = resolveFuturesInstrument(instruments, config.underlyingSymbol, barCloseTime);
+    if (!fut) {
+      throw new Error(`No active FUT contract found for ${config.underlyingSymbol}`);
+    }
+    const expiryDate = fut.expiryDate ? new Date(fut.expiryDate) : barCloseTime;
+    return {
+      strike: 0,
+      optionType: signalType === 'BUY' ? 'CE' : 'PE',
+      optionSymbol: fut.growwToken || fut.symbol,
+      expiryDate,
+    };
+  }
+
+  return selectStrike(
+    spotPrice,
+    signalType,
+    config.executionMode,
+    config.strikeOffset,
+    instruments,
+    barCloseTime,
+    config.expiryPreference,
+    config.avoidExpiryDays,
+    undefined,
+    config.underlyingSymbol,
+  );
+}
 
 /**
  * Generate signals from resampled candles and strategy config
@@ -73,8 +108,8 @@ export function generateSignals(
 
     // Check for EXITS first (always honored, not gated by entry window)
     if (currentPosition !== null) {
-      // Check 15:00 square-off (highest priority)
-      if (shouldSquareOff(barCloseTime, config.exitTime)) {
+      // Check 15:00 square-off (intraday MIS only; NRML/CNC positional strategies hold overnight)
+      if ((config.productType ?? 'MIS') === 'MIS' && shouldSquareOff(barCloseTime, config.exitTime)) {
         // Emit EXIT signal for square-off
         signals.push(createExitSignal(
           config.id!,
@@ -122,17 +157,12 @@ export function generateSignals(
             if (entryWindowValid) {
               // REVERSAL: close old, open new in same bar
               const newPosition = signalToSide(newSignalType);
-              const { strike, optionType, optionSymbol, expiryDate } = selectStrike(
+              const { strike, optionType, optionSymbol, expiryDate } = resolveContractForSignal(
                 spotPrice,
                 newSignalType,
-                config.executionMode,
-                config.strikeOffset,
+                config,
                 instruments,
                 barCloseTime,
-                config.expiryPreference,
-                config.avoidExpiryDays,
-                undefined,
-                config.underlyingSymbol
               );
 
               signals.push({
@@ -185,17 +215,12 @@ export function generateSignals(
       if (!entryWindowValid) {
         // Signal outside window - log but don't trade
         const newPosition = signalToSide(signalType);
-        const { strike, optionType, optionSymbol, expiryDate } = selectStrike(
+        const { strike, optionType, optionSymbol, expiryDate } = resolveContractForSignal(
           spotPrice,
           signalType,
-          config.executionMode,
-          config.strikeOffset,
+          config,
           instruments,
           barCloseTime,
-          config.expiryPreference,
-          config.avoidExpiryDays,
-          undefined,
-          config.underlyingSymbol
         );
 
         signals.push({
@@ -387,8 +412,8 @@ export class StreamingSignalGenerator {
 
     // Check EXITS first (always honored)
     if (this.currentPosition !== null) {
-      // 15:00 square-off
-      if (shouldSquareOff(barCloseTime, this.config.exitTime)) {
+      // 15:00 square-off (intraday MIS only)
+      if ((this.config.productType ?? 'MIS') === 'MIS' && shouldSquareOff(barCloseTime, this.config.exitTime)) {
         signals.push(this.createExitSignal(barCloseTime, 'SQUARE_OFF_1500', spotPrice));
         this.currentPosition = null;
         this.clearOpenTrade();
@@ -412,17 +437,12 @@ export class StreamingSignalGenerator {
 
             if (entryWindowValid) {
               const newPosition = signalToSide(newSignalType);
-              const { strike, optionType, optionSymbol, expiryDate } = selectStrike(
+              const { strike, optionType, optionSymbol, expiryDate } = resolveContractForSignal(
                 spotPrice,
                 newSignalType,
-                this.config.executionMode,
-                this.config.strikeOffset,
+                this.config,
                 this.instruments,
                 barCloseTime,
-                this.config.expiryPreference,
-                this.config.avoidExpiryDays,
-                undefined,
-                this.config.underlyingSymbol
               );
 
               signals.push({
@@ -443,6 +463,8 @@ export class StreamingSignalGenerator {
                 metadata: {
                   reversedFrom: this.currentPosition,
                   executionMode: this.config.executionMode,
+                  productType: this.config.productType ?? 'MIS',
+                  contractType: this.config.contractType ?? 'OPTIONS',
                   canTrade: true
                 }
               });
@@ -478,17 +500,12 @@ export class StreamingSignalGenerator {
       }
 
       const newPosition = signalToSide(signalType);
-      const { strike, optionType, optionSymbol, expiryDate } = selectStrike(
+      const { strike, optionType, optionSymbol, expiryDate } = resolveContractForSignal(
         spotPrice,
         signalType,
-        this.config.executionMode,
-        this.config.strikeOffset,
+        this.config,
         this.instruments,
         barCloseTime,
-        this.config.expiryPreference,
-        this.config.avoidExpiryDays,
-        undefined,
-        this.config.underlyingSymbol
       );
 
       signals.push({
@@ -506,7 +523,12 @@ export class StreamingSignalGenerator {
         entryWindowValid: true,
         isReversal: false,
         currentPosition: null,
-        metadata: { executionMode: this.config.executionMode, canTrade: true }
+        metadata: {
+          executionMode: this.config.executionMode,
+          productType: this.config.productType ?? 'MIS',
+          contractType: this.config.contractType ?? 'OPTIONS',
+          canTrade: true,
+        }
       });
 
       this.currentPosition = newPosition;
@@ -597,7 +619,14 @@ export class StreamingSignalGenerator {
       entryWindowValid: true,
       isReversal: false,
       currentPosition: this.currentPosition!,
-      metadata: { exitReason, executionMode: this.config.executionMode, isExit: true, canTrade: true }
+      metadata: {
+        exitReason,
+        executionMode: this.config.executionMode,
+        productType: this.config.productType ?? 'MIS',
+        contractType: this.config.contractType ?? 'OPTIONS',
+        isExit: true,
+        canTrade: true,
+      }
     };
   }
 

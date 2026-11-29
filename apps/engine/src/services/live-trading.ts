@@ -271,6 +271,8 @@ export class LiveTradingEngine {
             'Submitting exit order to close existing leg on reversal signal'
           );
 
+          const orderProduct =
+            (signal.metadata?.['productType'] as 'MIS' | 'NRML' | 'CNC' | undefined) ?? 'MIS';
           const closeRaw = (await this.growwClient.placeOrder({
             symbol: openPos.optionSymbol,
             exchange: 'NFO',
@@ -278,7 +280,7 @@ export class LiveTradingEngine {
             side: closeSide,
             orderType: 'LIMIT',
             price: closeLimitPrice,
-            product: 'MIS',
+            product: orderProduct,
             validity: 'DAY',
           })) as { orderId?: string; id?: string; status?: string } | undefined;
 
@@ -352,6 +354,8 @@ export class LiveTradingEngine {
     const bufferMultiplier = side === 'BUY' ? 1.01 : 0.99;
     const limitPrice = Number((optionPrice * bufferMultiplier).toFixed(2));
 
+    const orderProduct =
+      (signal.metadata?.['productType'] as 'MIS' | 'NRML' | 'CNC' | undefined) ?? 'MIS';
     const raw = (await this.growwClient.placeOrder({
       symbol,
       exchange: 'NFO',
@@ -359,7 +363,7 @@ export class LiveTradingEngine {
       side,
       orderType: 'LIMIT',
       price: limitPrice,
-      product: 'MIS',
+      product: orderProduct,
       validity: 'DAY',
     })) as { orderId?: string; id?: string; status?: string } | undefined;
 

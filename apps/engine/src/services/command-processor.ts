@@ -98,12 +98,19 @@ function createStrategyRunner(
   const riskAny = strategy.risk as unknown as {
     strategyTemplate?: StrategyTemplateId;
     assetClass?: AssetClass;
+    productType?: 'MIS' | 'NRML' | 'CNC';
+    contractType?: 'OPTIONS' | 'FUTURES' | 'EQUITY_CASH';
   };
   const template: StrategyTemplateId = riskAny?.strategyTemplate ?? 'EMA_9_21';
   const assetClass: AssetClass = riskAny?.assetClass ?? 'INDEX_OPTIONS';
+  const enrichedStrategy: StrategyConfig = {
+    ...strategy,
+    productType: strategy.productType ?? riskAny?.productType ?? 'MIS',
+    contractType: strategy.contractType ?? riskAny?.contractType ?? 'OPTIONS',
+  };
 
-  if (template === 'EMA_9_21' && assetClass === 'INDEX_OPTIONS') {
-    return new StreamingSignalGenerator(strategy, instruments, runType);
+  if (template === 'EMA_9_21' && (assetClass === 'INDEX_OPTIONS' || enrichedStrategy.contractType === 'FUTURES')) {
+    return new StreamingSignalGenerator(enrichedStrategy, instruments, runType);
   }
 
   const evaluator = new MultiStrategyEvaluator(

@@ -198,6 +198,34 @@ export function getLotSize(
 }
 
 /**
+ * Resolve nearest active Futures (FUT) contract for an underlying symbol.
+ */
+export function resolveFuturesInstrument(
+  instruments: Instrument[],
+  symbol: string,
+  referenceDate: Date = new Date(),
+): Instrument | null {
+  const refDay = new Date(referenceDate);
+  refDay.setHours(0, 0, 0, 0);
+
+  const futures = instruments
+    .filter(
+      (i) =>
+        i.symbol === symbol &&
+        i.instrumentType === 'FUT' &&
+        i.isActive &&
+        i.expiryDate &&
+        new Date(i.expiryDate) >= refDay,
+    )
+    .sort((a, b) => new Date(a.expiryDate!).getTime() - new Date(b.expiryDate!).getTime());
+
+  if (futures.length > 0) return futures[0];
+
+  // Fallback to any active FUT contract for symbol if expiryDate isn't populated
+  return instruments.find((i) => i.symbol === symbol && i.instrumentType === 'FUT' && i.isActive) ?? null;
+}
+
+/**
  * Calculate position size in quantity (lots * lot_size)
  */
 export function calculateQuantity(lots: number, lotSize: number): number {
