@@ -6,16 +6,33 @@ Usage:
 """
 
 import os
+from contextlib import asynccontextmanager
 from typing import List
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-app = FastAPI(title="Kronos NSE AI Sidecar", version="1.0.0")
-
 MODEL_ID = os.getenv("KRONOS_MODEL_ID", "NeoQuasar/Kronos-mini")
 predictor = None
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    global predictor
+    try:
+        import torch  # type: ignore[import-not-found]
+        from kronos import KronosPredictor  # type: ignore[import-not-found]
+
+        device = "mps" if torch.backends.mps.is_available() else ("cuda" if torch.cuda.is_available() else "cpu")
+        predictor = KronosPredictor.from_pretrained(MODEL_ID, device=device)
+    except Exception as exc:
+        print(f"[kronos-api] Running in statistical fallback mode (Kronos package not loaded: {exc})")
+        predictor = None
+    yield
+
+
+app = FastAPI(title="Kronos NSE AI Sidecar", version="1.0.0", lifespan=lifespan)
 
 
 class CandleInput(BaseModel):
@@ -32,20 +49,6 @@ class PredictRequest(BaseModel):
     timeframe: str = "15m"
     horizon: int = 12
     candles: List[CandleInput]
-
-
-@app.on_event("startup")
-def load_model() -> None:
-    global predictor
-    try:
-        import torch  # type: ignore[import-not-found]
-        from kronos import KronosPredictor  # type: ignore[import-not-found]
-
-        device = "mps" if torch.backends.mps.is_available() else ("cuda" if torch.cuda.is_available() else "cpu")
-        predictor = KronosPredictor.from_pretrained(MODEL_ID, device=device)
-    except Exception as exc:
-        print(f"[kronos-api] Running in statistical fallback mode (Kronos package not loaded: {exc})")
-        predictor = None
 
 
 @app.get("/health")
