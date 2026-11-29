@@ -1,8 +1,14 @@
+import { getOrCreateDeviceId } from './device';
+
 const AUTH_PUBLIC_PATHS = ['/api/auth/sign-in', '/api/auth/forgot-password', '/api/auth/reset-password', '/api/auth/session'];
 
 /** Fetch JSON responses without turning HTTP or malformed responses into empty data. */
 export async function fetchJson<T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> {
-  const response = await fetch(input, init);
+  const headers = new Headers(init?.headers);
+  if (typeof window !== 'undefined' && !headers.has('X-Device-Id')) {
+    headers.set('X-Device-Id', getOrCreateDeviceId());
+  }
+  const response = await fetch(input, { ...init, headers });
   const body: unknown = await response.json().catch(() => null);
 
   if (response.status === 401 && typeof window !== 'undefined') {

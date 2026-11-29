@@ -7,7 +7,7 @@
 
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
-import { userProfiles } from '../db/schema';
+import { userProfiles, userDevices } from '../db/schema';
 import { user, account, session } from '../db/better-auth-schema';
 import { authPlugin, requireAuth, requireRole } from '../middleware/auth-middleware';
 import { createRateLimitPlugin, enforceRateLimit } from '../middleware/rate-limit-middleware';
@@ -207,26 +207,161 @@ export const authExtraRoutes = new Elysia({ prefix: '/api/auth' })
   .get('/sessions', async ({ userId, sessionId, set }) => {
     if (!requireAuth(userId, set)) return { error: 'Unauthorized' };
 
-    const rows = await db
-      .select({
-        id: session.id,
-        ipAddress: session.ipAddress,
-        userAgent: session.userAgent,
-        createdAt: session.createdAt,
-        updatedAt: session.updatedAt,
-        expiresAt: session.expiresAt,
-      })
-      .from(session)
-      .where(eq(session.userId, userId))
-      .orderBy(desc(session.updatedAt));
+    const [rows, devices] = await Promise.all([
+      db
+        .select({
+          id: session.id,
+          ipAddress: session.ipAddress,
+          userAgent: session.userAgent,
+          createdAt: session.createdAt,
+          updatedAt: session.updatedAt,
+          expiresAt: session.expiresAt,
+        })
+        .from(session)
+        .where(eq(session.userId, userId))
+        .orderBy(desc(session.updatedAt)),
+      db
+        .select({
+          deviceId: userDevices.deviceId,
+          deviceName: userDevices.deviceName,
+          platform: userDevices.platform,
+          userAgent: userDevices.userAgent,
+          revokedAt: userDevices.revokedAt,
+        })
+        .from(userDevices)
+        .where(eq(userDevices.userId, userId)),
+    ]);
 
     return {
       maxSessions: MAX_ACTIVE_SESSIONS,
-      sessions: rows.map((r) => ({
-        ...r,
-        isCurrent: r.id === sessionId,
-      })),
+      sessions: rows.map((r) => {
+        const matched = devices.find((d) => !d.revokedAt && d.userAgent && r.userAgent && d.userAgent === r.userAgent);
+        return {
+          ...r,
+          isCurrent: r.id === sessionId,
+          deviceId: matched?.deviceId ?? null,
+          deviceName: matched?.deviceName ?? null,
+          platform: matched?.platform ?? null,
+        };
+      }),
     };
+  })
+
+  // ── POST /api/auth/devices/register ───────────────────────────
+  .post(
+    '/devices/register',
+    async ({ body, userId, request, set }) => {
+      if (!requireAuth(userId, set)) return { error: 'Unauthorized' };
+
+      const deviceId = body.deviceId.trim().slice(0, 128);
+      const deviceName = body.deviceName.trim().slice(0, 120);
+      const platform = (body.platform ?? 'web').trim().slice(0, 32);
+      const userAgent = request.headers.get('user-agent') ?? null;
+      const ipHeader = request.headers.get('x-forwarded-for') ?? request.headers.get('x-real-ip') ?? null;
+      const lastIp = ipHeader ? ipHeader.split(',')[0].trim().slice(0, 45) : null;
+      const now = new Date();
+
+      await db
+        .insert(userDevices)
+        .values({
+          userId,
+          deviceId,
+          deviceName,
+          platform,
+          fcmToken: body.fcmToken ?? null,
+          userAgent,
+          lastIp,
+          lastSeenAt: now,
+          revokedAt: null,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: [userDevices.userId, userDevices.deviceId],
+          set: {
+            deviceName,
+            platform,
+            ...(body.fcmToken !== undefined ? { fcmToken: body.fcmToken } : {}),
+            userAgent,
+            lastIp,
+            lastSeenAt: now,
+            revokedAt: null,
+            updatedAt: now,
+          },
+        });
+
+      return { ok: true, deviceId, deviceName, platform };
+    },
+    {
+      body: t.Object({
+        deviceId: t.String({ minLength: 8, maxLength: 128 }),
+        deviceName: t.String({ minLength: 1, maxLength: 120 }),
+        platform: t.Optional(t.String({ maxLength: 32 })),
+        fcmToken: t.Optional(t.Nullable(t.String({ maxLength: 512 }))),
+      }),
+    },
+  )
+
+  // ── GET /api/auth/devices ─────────────────────────────────────
+  .get('/devices', async ({ userId, request, set }) => {
+    if (!requireAuth(userId, set)) return { error: 'Unauthorized' };
+    const currentDeviceId = request.headers.get('x-device-id');
+
+    const rows = await db
+      .select({
+        id: userDevices.id,
+        deviceId: userDevices.deviceId,
+        deviceName: userDevices.deviceName,
+        platform: userDevices.platform,
+        hasPushToken: userDevices.fcmToken,
+        lastIp: userDevices.lastIp,
+        lastSeenAt: userDevices.lastSeenAt,
+        revokedAt: userDevices.revokedAt,
+        createdAt: userDevices.createdAt,
+      })
+      .from(userDevices)
+      .where(eq(userDevices.userId, userId))
+      .orderBy(desc(userDevices.lastSeenAt));
+
+    return {
+      items: rows
+        .filter((r) => !r.revokedAt)
+        .map((r) => ({
+          id: r.id,
+          deviceId: r.deviceId,
+          deviceName: r.deviceName,
+          platform: r.platform,
+          pushEnabled: Boolean(r.hasPushToken),
+          lastIp: r.lastIp,
+          lastSeenAt: r.lastSeenAt,
+          isCurrent: Boolean(currentDeviceId && r.deviceId === currentDeviceId),
+        })),
+    };
+  })
+
+  // ── DELETE /api/auth/devices/:deviceId ────────────────────────
+  .delete('/devices/:deviceId', async ({ params, userId, set }) => {
+    if (!requireAuth(userId, set)) return { error: 'Unauthorized' };
+
+    const [updated] = await db
+      .update(userDevices)
+      .set({ revokedAt: new Date(), fcmToken: null, updatedAt: new Date() })
+      .where(and(eq(userDevices.userId, userId), eq(userDevices.deviceId, params.deviceId)))
+      .returning({ id: userDevices.id, deviceName: userDevices.deviceName });
+
+    if (!updated) {
+      set.status = 404;
+      return { error: 'Device not found' };
+    }
+
+    await logAuditEvent({
+      userId,
+      action: 'DEVICE_REVOKED',
+      entityType: 'user_device',
+      entityId: params.deviceId,
+      details: { deviceName: updated.deviceName },
+    });
+
+    return { ok: true, revoked: true };
   })
 
   // ── DELETE /api/auth/sessions/:id ─────────────────────────────

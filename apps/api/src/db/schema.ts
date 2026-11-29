@@ -743,6 +743,30 @@ export const priceAlerts = pgTable('price_alerts', {
 
 export type PriceAlertRow = typeof priceAlerts.$inferSelect;
 
+// ============================================
+// Registered Devices (FCM-Ready Device Registry)
+// ============================================
+
+export const userDevices = pgTable('user_devices', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: varchar('user_id', { length: 255 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
+  deviceId: varchar('device_id', { length: 128 }).notNull(),
+  deviceName: varchar('device_name', { length: 120 }).notNull(),
+  platform: varchar('platform', { length: 32 }).notNull().default('web'),
+  fcmToken: text('fcm_token'),
+  userAgent: text('user_agent'),
+  lastIp: varchar('last_ip', { length: 45 }),
+  lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).defaultNow().notNull(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  userDeviceIdx: uniqueIndex('user_devices_user_device_idx').on(table.userId, table.deviceId),
+  userIdx: index('user_devices_user_idx').on(table.userId),
+}));
+
+export type UserDeviceRow = typeof userDevices.$inferSelect;
+
 // Import user table from Better Auth (it creates its own)
 import { user, session, account, verification, passkey } from './better-auth-schema';
 export { user, session, account, verification, passkey };

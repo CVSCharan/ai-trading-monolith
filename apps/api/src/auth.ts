@@ -23,8 +23,8 @@ export const auth = betterAuth({
   },
 
   session: {
-    expiresIn: 60 * 60 * 24 * 7, // 7 days rolling expiry
-    updateAge: 60 * 60, // Rotate / extend session every 1 hour on activity
+    expiresIn: 60 * 60 * 24 * 7, // 7 days absolute cap
+    updateAge: 60 * 30, // Rotate / extend session every 30 mins on activity
   },
 
   advanced: {

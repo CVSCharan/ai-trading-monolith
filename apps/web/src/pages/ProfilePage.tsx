@@ -2,9 +2,9 @@
 // ProfilePage (S14-004: Profile, Active Devices (Max 3) & Password)
 // ============================================
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { KeyRound, Laptop, LogOut, ShieldCheck, Trash2, UserCircle2 } from 'lucide-react';
+import { KeyRound, Laptop, LogOut, ShieldCheck, Smartphone, Trash2, UserCircle2 } from 'lucide-react';
 import { RoleGuard } from '../components/AuthGuard';
 import { Alert } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
@@ -15,14 +15,29 @@ import { useAuth } from '../context/AuthContext';
 import { QueryErrorState } from '../components/ui/query-feedback';
 import { toast } from '../components/ui/use-toast';
 import { fetchJson } from '../lib/api';
+import { getDeviceMetadata } from '../lib/device';
 
 interface SessionItem {
   id: string;
   ipAddress?: string | null;
   userAgent?: string | null;
+  deviceId?: string | null;
+  deviceName?: string | null;
+  platform?: string | null;
   createdAt: string;
   updatedAt: string;
   expiresAt: string;
+  isCurrent: boolean;
+}
+
+interface RegisteredDeviceItem {
+  id: string;
+  deviceId: string;
+  deviceName: string;
+  platform: string;
+  pushEnabled: boolean;
+  lastIp: string | null;
+  lastSeenAt: string;
   isCurrent: boolean;
 }
 
@@ -62,6 +77,41 @@ export function ProfilePage() {
   }>({
     queryKey: ['auth-sessions'],
     queryFn: () => fetchJson<{ maxSessions: number; sessions: SessionItem[] }>('/api/auth/sessions', { credentials: 'include' }),
+  });
+
+  const { data: devicesData, refetch: refetchDevices } = useQuery<{ items: RegisteredDeviceItem[] }>({
+    queryKey: ['auth-devices'],
+    queryFn: () => fetchJson<{ items: RegisteredDeviceItem[] }>('/api/auth/devices', { credentials: 'include' }),
+    retry: false,
+  });
+
+  useEffect(() => {
+    const meta = getDeviceMetadata();
+    void fetchJson('/api/auth/devices/register', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(meta),
+    })
+      .then(() => {
+        void refetchDevices();
+      })
+      .catch(() => {
+        // Non-blocking device registration
+      });
+  }, [refetchDevices]);
+
+  const revokeDeviceMutation = useMutation({
+    mutationFn: (deviceId: string) =>
+      fetchJson(`/api/auth/devices/${encodeURIComponent(deviceId)}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      }),
+    onSuccess: () => {
+      toast({ title: 'Device revoked', description: 'Device registration and push token cleared.', variant: 'default' });
+      void refetchDevices();
+    },
+    onError: (e: Error) => setFeedback({ variant: 'danger', text: e.message }),
   });
 
   const saveProfileMutation = useMutation({
@@ -261,7 +311,10 @@ export function ProfilePage() {
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-medium text-white">{summarizeUserAgent(s.userAgent)}</span>
+                      <span className="font-medium text-white">
+                        {s.deviceName || summarizeUserAgent(s.userAgent)}
+                      </span>
+                      {s.platform && <Badge variant="default">{s.platform}</Badge>}
                       {s.isCurrent && <Badge variant="success">Current Device</Badge>}
                     </div>
                     <div className="font-mono text-slate-400">
@@ -275,6 +328,59 @@ export function ProfilePage() {
                       size="sm"
                       onClick={() => revokeSessionMutation.mutate(s.id)}
                       disabled={revokeSessionMutation.isPending}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Revoke
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Smartphone className="h-4 w-4 text-sky-400" />
+              Registered Devices (FCM-Ready Registry)
+            </CardTitle>
+            <CardDescription>
+              Persistent device IDs tracked via X-Device-Id for session attribution and push alert routing
+            </CardDescription>
+          </div>
+          <Badge variant="info">{devicesData?.items.length ?? 0} Active</Badge>
+        </CardHeader>
+        <CardContent>
+          {(devicesData?.items.length ?? 0) === 0 ? (
+            <p className="text-xs text-slate-400">No devices registered yet.</p>
+          ) : (
+            <div className="space-y-2.5">
+              {devicesData?.items.map((d) => (
+                <div
+                  key={d.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/60 px-4 py-3 text-xs"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-white">{d.deviceName}</span>
+                      <Badge variant="default">{d.platform}</Badge>
+                      {d.isCurrent && <Badge variant="success">This Device</Badge>}
+                      {d.pushEnabled && <Badge variant="info">Push Ready</Badge>}
+                    </div>
+                    <div className="font-mono text-slate-400">
+                      ID: {d.deviceId.slice(0, 8)}… · IP: {d.lastIp ?? '—'} · Last seen:{' '}
+                      {new Date(d.lastSeenAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
+                    </div>
+                  </div>
+                  {!d.isCurrent && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => revokeDeviceMutation.mutate(d.deviceId)}
+                      disabled={revokeDeviceMutation.isPending}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       Revoke
