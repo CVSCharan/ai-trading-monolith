@@ -9,6 +9,7 @@ import { Input } from '../components/ui/input';
 import { QueryErrorState } from '../components/ui/query-feedback';
 import { toast } from '../components/ui/use-toast';
 import { fetchJson } from '../lib/api';
+import { PageFrame } from '../components/layout/PageFrame';
 import { cn } from '../lib/utils';
 
 const SETTINGS_SECTIONS = [
@@ -241,7 +242,7 @@ export function SettingsPage() {
   });
 
   return (
-    <div className="space-y-6">
+    <PageFrame pattern="split">
       <div>
         <h2 className="text-2xl font-semibold tracking-tight text-white">Settings &amp; Broker Connections</h2>
         <p className="text-sm text-slate-400">
@@ -776,6 +777,6 @@ export function SettingsPage() {
           </Card>
         </aside>
       </div>
-    </div>
+    </PageFrame>
   );
 }

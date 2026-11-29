@@ -24,6 +24,7 @@ import { Label } from '../components/ui/label';
 import { Select } from '../components/ui/select';
 import { ZeroToTraderCurriculum } from '../components/ZeroToTraderCurriculum';
 import { NomenclatureGlossary } from '../components/NomenclatureGlossary';
+import { PageFrame } from '../components/layout/PageFrame';
 import { cn } from '../lib/utils';
 
 const ACADEMY_MODULES = [
@@ -89,7 +90,7 @@ export function TradingAcademyPage() {
   const totalCosts = Number((stt + exchangeFee + gst + stampDuty + 20).toFixed(2));
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+    <PageFrame pattern="split">
       {/* Header Banner */}
       <div className="rounded-2xl border border-sky-500/30 bg-gradient-to-r from-sky-950/40 via-slate-900/90 to-indigo-950/40 p-6 lg:p-8 backdrop-blur-xl shadow-2xl relative overflow-hidden">
         <div className="absolute right-0 top-0 translate-x-12 -translate-y-8 w-96 h-96 bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -693,6 +694,6 @@ export function TradingAcademyPage() {
           </Card>
         </aside>
       </div>
-    </div>
+    </PageFrame>
   );
 }

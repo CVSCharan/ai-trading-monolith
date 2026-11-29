@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { PageFrame } from '../components/layout/PageFrame';
 import {
   Activity,
   ArrowRight,
@@ -116,7 +117,7 @@ export function TradeAuditorPage() {
     const trades = recentRes?.trades ?? [];
 
     return (
-      <div className="space-y-6 max-w-7xl mx-auto">
+      <PageFrame pattern="workspace">
         {/* Header Banner */}
         <div className="rounded-2xl border border-sky-500/30 bg-gradient-to-r from-sky-950/40 via-slate-900/90 to-indigo-950/40 p-6 lg:p-8 backdrop-blur-xl shadow-2xl relative overflow-hidden">
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
@@ -278,14 +279,14 @@ export function TradeAuditorPage() {
             )}
           </CardContent>
         </Card>
-      </div>
+      </PageFrame>
     );
   }
 
   const trade = chartRes?.trade;
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+    <PageFrame pattern="workspace">
       {/* Top Header Navigation */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -384,6 +385,6 @@ export function TradeAuditorPage() {
           <TradeJournalCard tradeId={trade.id} tradeSource="BACKTEST" />
         </div>
       )}
-    </div>
+    </PageFrame>
   );
 }
