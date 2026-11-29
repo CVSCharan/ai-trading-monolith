@@ -55,7 +55,7 @@
 ## Package Structure
 
 ```
-groww-trading-system/
+ai-trading-monolith/
 ├── apps/
 │   ├── api/              # Elysia backend (Vercel Functions)
 │   ├── web/              # React frontend (Vercel Static)

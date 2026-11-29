@@ -254,7 +254,7 @@ ENABLE_BACKTEST=true
 ## File Structure
 
 ```
-groww-trading-system/
+ai-trading-monolith/
 ├── apps/
 │   ├── api/                    # Elysia backend
 │   │   ├── src/

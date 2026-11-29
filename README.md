@@ -5,7 +5,7 @@ A high-performance algorithmic trading platform for Indian markets (NSE, BSE, MC
 ## Monorepo Structure (Bun Workspaces & Turborepo)
 
 ```
-groww-ai-trading-monolith/
+ai-trading-monolith/
 ├── apps/
 │   ├── api/           # Elysia backend + Better Auth (Vercel Functions / Node)
 │   ├── web/           # React + Vite + Tailwind CSS frontend (Vercel Static)
