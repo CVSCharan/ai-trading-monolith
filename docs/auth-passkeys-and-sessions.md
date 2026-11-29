@@ -18,15 +18,29 @@
 
 ## 2. Device-Aware WebAuthn Passkeys (Face ID, Touch ID, Windows Hello)
 
-### A. Hybrid Flow (Upstox / Broker Standard)
-1. **First-Time Password Login -> Post-Login Enrollment Prompt:**
-   - User signs in via Email + Password on `/login` (`LoginPage.tsx`).
-   - If the user is `SUPER_ADMIN` (never `DEMO`), the device supports platform biometrics (`PublicKeyCredential.getClientCapabilities()`), `0` passkeys are registered, and the user has not dismissed the prompt, an **"Enable Face ID / Passkey?"** prompt appears immediately before entering `/`.
-2. **Returning User Sign-In:**
-   - **Explicit Button:** *"Sign in with {methodLabel}"* uses discoverable credentials (`allowCredentials: []`) so no email typing is required.
-   - **Conditional UI Autofill:** The email input uses `autoComplete="username webauthn"` to surface saved passkeys directly in the browser autofill bar.
-3. **Passkey Device Manager (`/settings/security`):**
-   - `SUPER_ADMIN` users can view registered passkeys (`Cloud Synced`, `deviceType`, created date), add new passkeys with optional labels, and revoke devices.
+### A. Identifier-First Login Flow (Google / Apple / Upstox Standard)
+1. **Step 1: Email / Identifier Only (`LoginPage.tsx`)**
+   - User arrives at `/login` and sees only the **Email** input (`autoFocus`, `autoComplete="username webauthn"`).
+   - **Conditional UI Autofill:** If the browser or password manager has a saved passkey for this RP ID, it surfaces directly in the browser's native autofill dropdown. Clicking it signs in immediately with zero typing.
+   - User enters their work email and submits (`Continue` or presses Enter).
+2. **On Submit Email:**
+   - The client invokes `POST /api/auth/passkey/authenticate/options` with `{ email }`.
+   - The backend looks up whether the account has registered passkeys (`hasPasskey: boolean`) and populates `allowCredentials` with the user's credential IDs.
+   - **If user has a passkey & device supports WebAuthn:**
+     - The terminal immediately triggers platform biometric authentication (`navigator.credentials.get()`).
+     - Face ID / Touch ID / Windows Hello prompts right away.
+     - Upon confirmation, the backend verifies the cryptographic signature, issues the signed session cookie, and redirects to `/`.
+     - If the user cancels or dismisses the biometric prompt, the app smoothly transitions to Step 2 without blocking.
+   - **If user has no passkey:**
+     - Transitions directly to Step 2 (Password).
+3. **Step 2: Password Entry with Fallback Biometric Option**
+   - Displays an account badge with the entered email and a **"Change"** button to revert back.
+   - Password input with `autoComplete="current-password"`, `autoFocus`, and show/hide toggle.
+   - If the account has passkeys, a secondary button **"Use Face ID / Passkey instead"** allows re-triggering biometric authentication at any time.
+4. **First-Time Password Login -> Post-Login Enrollment Prompt:**
+   - When a `SUPER_ADMIN` signs in via password, the device supports platform biometrics, and `0` passkeys are registered, an **"Enable Face ID / Passkey?"** enrollment sheet appears before entering `/`.
+5. **Passkey Device Manager (`/settings/security`):**
+   - `SUPER_ADMIN` users can view registered passkeys (`Cloud Synced`, `deviceType`, created date), rename devices, add new passkeys with optional labels, and revoke keys.
 
 ### B. Mobile vs. Desktop Selection Rules
 | Client Platform | Registration Mode | `authenticatorAttachment` | `userVerification` |
