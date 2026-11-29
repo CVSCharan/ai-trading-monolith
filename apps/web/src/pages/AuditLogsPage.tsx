@@ -2,7 +2,7 @@
 // AuditLogsPage (S12-004: Bot Audit Trail)
 // ============================================
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download, ScrollText, Search } from 'lucide-react';
 import { Badge } from '../components/ui/badge';
@@ -25,13 +25,19 @@ interface AuditRow {
 
 export function AuditLogsPage() {
   const [actionFilter, setActionFilter] = useState('');
+  const [debouncedAction, setDebouncedAction] = useState('');
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedAction(actionFilter.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [actionFilter]);
 
   const { data, isLoading, error, refetch } = useQuery<{ logs: AuditRow[] }>({
-    queryKey: ['audit-logs', actionFilter],
+    queryKey: ['audit-logs', debouncedAction],
     refetchInterval: 10_000,
     queryFn: async () => {
       const qs = new URLSearchParams({ limit: '100' });
-      if (actionFilter.trim()) qs.set('action', actionFilter.trim());
+      if (debouncedAction) qs.set('action', debouncedAction);
       return fetchJson<{ logs: AuditRow[] }>(`/api/audit?${qs.toString()}`, { credentials: 'include' });
     },
   });

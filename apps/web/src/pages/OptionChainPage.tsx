@@ -163,44 +163,46 @@ export function OptionChainPage() {
                 : 'No option chain rows returned for the selected expiry.'}
             </div>
           ) : (
+            <div className="max-h-[65vh] overflow-y-auto thin-scrollbar rounded-lg border border-slate-800/80">
             <Table>
-              <TableHeader>
+              <TableHeader className="sticky top-0 z-10 bg-slate-950/95 backdrop-blur-md">
                 <TableRow>
-                  <TableHead>CE OI</TableHead>
-                  <TableHead>CE IV</TableHead>
-                  <TableHead>CE Δ</TableHead>
-                  <TableHead className="text-rose-300">CE LTP</TableHead>
+                  <TableHead className="text-right">CE OI</TableHead>
+                  <TableHead className="text-right">CE IV</TableHead>
+                  <TableHead className="text-right">CE Δ</TableHead>
+                  <TableHead className="text-right text-rose-300">CE LTP</TableHead>
                   <TableHead className="text-center font-bold text-white">STRIKE</TableHead>
-                  <TableHead className="text-emerald-300">PE LTP</TableHead>
-                  <TableHead>PE Δ</TableHead>
-                  <TableHead>PE IV</TableHead>
+                  <TableHead className="text-right text-emerald-300">PE LTP</TableHead>
+                  <TableHead className="text-right">PE Δ</TableHead>
+                  <TableHead className="text-right">PE IV</TableHead>
                   <TableHead className="text-right">PE OI</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {rows.map((row) => (
                   <TableRow key={row.strikePrice}>
-                    <TableCell className="font-mono text-xs">{row.call?.oi?.toLocaleString('en-IN') ?? '—'}</TableCell>
-                    <TableCell className="font-mono text-xs">{row.call?.iv?.toFixed(1) ?? '—'}</TableCell>
-                    <TableCell className="font-mono text-xs">{row.call?.delta?.toFixed(2) ?? '—'}</TableCell>
-                    <TableCell className="font-mono font-semibold text-rose-400">
+                    <TableCell className="text-right font-mono tabular-nums text-xs">{row.call?.oi?.toLocaleString('en-IN') ?? '—'}</TableCell>
+                    <TableCell className="text-right font-mono tabular-nums text-xs">{row.call?.iv?.toFixed(1) ?? '—'}</TableCell>
+                    <TableCell className="text-right font-mono tabular-nums text-xs">{row.call?.delta?.toFixed(2) ?? '—'}</TableCell>
+                    <TableCell className="text-right font-mono tabular-nums font-semibold text-rose-400">
                       ₹{row.call?.ltp?.toFixed(2) ?? '—'}
                     </TableCell>
-                    <TableCell className="text-center font-mono font-bold text-white bg-slate-900/60">
+                    <TableCell className="text-center font-mono tabular-nums font-bold text-white bg-slate-900/70">
                       {row.strikePrice}
                     </TableCell>
-                    <TableCell className="font-mono font-semibold text-emerald-400">
+                    <TableCell className="text-right font-mono tabular-nums font-semibold text-emerald-400">
                       ₹{row.put?.ltp?.toFixed(2) ?? '—'}
                     </TableCell>
-                    <TableCell className="font-mono text-xs">{row.put?.delta?.toFixed(2) ?? '—'}</TableCell>
-                    <TableCell className="font-mono text-xs">{row.put?.iv?.toFixed(1) ?? '—'}</TableCell>
-                    <TableCell className="text-right font-mono text-xs">
+                    <TableCell className="text-right font-mono tabular-nums text-xs">{row.put?.delta?.toFixed(2) ?? '—'}</TableCell>
+                    <TableCell className="text-right font-mono tabular-nums text-xs">{row.put?.iv?.toFixed(1) ?? '—'}</TableCell>
+                    <TableCell className="text-right font-mono tabular-nums text-xs">
                       {row.put?.oi?.toLocaleString('en-IN') ?? '—'}
                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
+            </div>
           )}
         </CardContent>
       </Card>

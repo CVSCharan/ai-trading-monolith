@@ -6,6 +6,7 @@ import { Button } from '../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { QueryErrorState } from '../components/ui/query-feedback';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { toast } from '../components/ui/use-toast';
 import { fetchJson } from '../lib/api';
 
@@ -227,7 +228,14 @@ export function SettingsPage() {
       {growwError && <QueryErrorState error={growwError} onRetry={() => void refetch()} title="Groww credential status is unavailable" />}
       {upstoxError && <QueryErrorState error={upstoxError} onRetry={() => void refetchUpstox()} title="Upstox status is unavailable" />}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <Tabs defaultValue="brokers" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="brokers">Brokers (Groww &amp; Upstox)</TabsTrigger>
+          <TabsTrigger value="risk">Risk Guardrails</TabsTrigger>
+          <TabsTrigger value="security">Security &amp; 2FA</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="security" className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -407,154 +415,9 @@ export function SettingsPage() {
             )}
           </CardContent>
         </Card>
+        </TabsContent>
 
-        <Card>
-          <CardHeader className="flex-row items-start justify-between space-y-0">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <Smartphone className="h-4 w-4 text-sky-400" />
-                Operator 2FA (TOTP)
-              </CardTitle>
-              <CardDescription>Mandatory step-up authenticator required to unlock live trading</CardDescription>
-            </div>
-            <Badge variant={twoFactorStatus?.enabled ? 'success' : 'warning'}>
-              {twoFactorStatus?.enabled ? '2FA Active' : 'Not Enrolled'}
-            </Badge>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {!twoFactorStatus?.enabled && !twoFactorSetupData && (
-              <div className="space-y-3">
-                <p className="text-xs text-slate-400">
-                  Enroll an RFC 6238 authenticator app (Google Authenticator, Authy, 1Password) to satisfy the live trading gate and protect execution commands.
-                </p>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => setup2FAMutation.mutate()}
-                  disabled={setup2FAMutation.isPending}
-                >
-                  <KeyRound className="h-3.5 w-3.5" />
-                  {setup2FAMutation.isPending ? 'Generating Secret…' : 'Enroll Authenticator App'}
-                </Button>
-              </div>
-            )}
-
-            {!twoFactorStatus?.enabled && twoFactorSetupData && (
-              <div className="space-y-3 rounded-lg border border-sky-500/20 bg-sky-950/20 p-3 text-xs">
-                <div>
-                  <span className="text-slate-400">Authenticator Secret Key (Base32):</span>
-                  <div className="mt-1 flex items-center justify-between rounded bg-slate-900 px-2.5 py-1.5 font-mono font-bold text-sky-300 select-all">
-                    <span>{twoFactorSetupData.secret}</span>
-                  </div>
-                  <p className="mt-1 text-[11px] text-slate-400">
-                    Add this key as a Time-based (TOTP) account in Google Authenticator or 1Password.
-                  </p>
-                </div>
-
-                <div className="space-y-1.5 pt-1">
-                  <label className="text-slate-300 font-medium">Verify 6-digit Code to Activate:</label>
-                  <div className="flex gap-2">
-                    <Input
-                      type="text"
-                      maxLength={6}
-                      placeholder="e.g. 123456"
-                      value={twoFactorVerifyCode}
-                      onChange={(e) => setTwoFactorVerifyCode(e.target.value.replace(/\D/g, ''))}
-                      className="w-36 font-mono text-center text-sm font-semibold text-white tracking-widest focus:border-sky-500"
-                    />
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() =>
-                        verify2FAMutation.mutate({
-                          code: twoFactorVerifyCode,
-                          secret: twoFactorSetupData.secret,
-                        })
-                      }
-                      disabled={twoFactorVerifyCode.length !== 6 || verify2FAMutation.isPending}
-                    >
-                      {verify2FAMutation.isPending ? 'Verifying…' : 'Activate 2FA'}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setTwoFactorSetupData(null);
-                        setTwoFactorVerifyCode('');
-                      }}
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {twoFactorStatus?.enabled && (
-              <div className="space-y-3">
-                <div className="rounded-lg border border-emerald-500/20 bg-emerald-950/20 p-3 text-xs">
-                  <div className="flex items-center gap-1.5 font-medium text-emerald-400">
-                    <CheckCircle2 className="h-4 w-4" />
-                    Operator 2FA Enrolled &amp; Protected
-                  </div>
-                  <p className="mt-1 text-slate-400">
-                    Enrolled {twoFactorStatus.enabledAt ? new Date(twoFactorStatus.enabledAt).toLocaleString('en-IN') : 'Active'}.
-                    Live trading gate &lsquo;Operator 2FA&rsquo; is passing.
-                  </p>
-                </div>
-
-                {!showDisable2FA ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowDisable2FA(true)}
-                  >
-                    Disable Operator 2FA
-                  </Button>
-                ) : (
-                  <div className="space-y-2 rounded-lg border border-rose-500/30 bg-rose-950/20 p-3 text-xs">
-                    <div className="flex items-center gap-1.5 font-medium text-rose-300">
-                      <ShieldAlert className="h-4 w-4" />
-                      Confirm 2FA Deactivation
-                    </div>
-                    <p className="text-slate-400">
-                      Disabling 2FA will immediately fail live trading gates. Enter your current 6-digit TOTP code to confirm.
-                    </p>
-                    <div className="flex gap-2 pt-1">
-                      <Input
-                        type="text"
-                        maxLength={6}
-                        placeholder="6-digit code"
-                        value={twoFactorDisableCode}
-                        onChange={(e) => setTwoFactorDisableCode(e.target.value.replace(/\D/g, ''))}
-                        className="w-32 font-mono text-center text-sm font-semibold text-white tracking-widest focus:border-rose-500"
-                      />
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        onClick={() => disable2FAMutation.mutate(twoFactorDisableCode)}
-                        disabled={twoFactorDisableCode.length !== 6 || disable2FAMutation.isPending}
-                      >
-                        {disable2FAMutation.isPending ? 'Disabling…' : 'Confirm Disable'}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          setShowDisable2FA(false);
-                          setTwoFactorDisableCode('');
-                        }}
-                      >
-                        Cancel
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
+        <TabsContent value="brokers" className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader className="flex-row items-start justify-between space-y-0">
             <div>
@@ -631,7 +494,6 @@ export function SettingsPage() {
             )}
           </CardContent>
         </Card>
-      </div>
 
       <Card>
         <CardHeader className="flex-row items-start justify-between space-y-0">
@@ -692,7 +554,9 @@ export function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+        </TabsContent>
 
+        <TabsContent value="risk">
       <Card>
         <CardHeader className="flex-row items-center justify-between space-y-0">
           <div>
@@ -752,6 +616,8 @@ export function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
