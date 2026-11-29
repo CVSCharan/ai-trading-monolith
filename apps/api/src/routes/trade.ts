@@ -1,7 +1,7 @@
 import { Elysia } from 'elysia';
 import { and, asc, desc, eq, gte, gt, isNotNull, lt, lte } from 'drizzle-orm';
 import { db } from '../db';
-import { backtestRuns, backtestTrades, candles1m, instruments, livePositions, paperPortfolios, paperTrades } from '../db/schema';
+import { backtestRuns, backtestTrades, candles1m, instruments, livePositions, paperPortfolios, paperTrades, tradeJournalEntries } from '../db/schema';
 import { authPlugin, requireAuth } from '../middleware/auth-middleware';
 
 export const tradeRoutes = new Elysia({ prefix: '/api/trades' })
@@ -41,6 +41,19 @@ export const tradeRoutes = new Elysia({ prefix: '/api/trades' })
 
     const mode = query['mode'] === 'live' ? 'live' : 'paper';
 
+    const journalRows = await db
+      .select({ followedRules: tradeJournalEntries.followedRules })
+      .from(tradeJournalEntries)
+      .where(eq(tradeJournalEntries.userId, userId))
+      .limit(500);
+
+    const disciplineScorePct =
+      journalRows.length > 0
+        ? Number(
+            ((journalRows.filter((j) => j.followedRules).length / journalRows.length) * 100).toFixed(1)
+          )
+        : null;
+
     if (mode === 'live') {
       const closedLive = await db
         .select({
@@ -53,7 +66,7 @@ export const tradeRoutes = new Elysia({ prefix: '/api/trades' })
         .orderBy(asc(livePositions.closedAt))
         .limit(500);
 
-      return computeTradeAnalytics(closedLive, 1_000_000);
+      return { ...computeTradeAnalytics(closedLive, 1_000_000), disciplineScorePct };
     }
 
     const [portfolio] = await db
@@ -64,7 +77,7 @@ export const tradeRoutes = new Elysia({ prefix: '/api/trades' })
       .limit(1);
 
     if (!portfolio) {
-      return computeTradeAnalytics([], 500_000);
+      return { ...computeTradeAnalytics([], 500_000), disciplineScorePct };
     }
 
     const closedPaper = await db
@@ -78,7 +91,7 @@ export const tradeRoutes = new Elysia({ prefix: '/api/trades' })
       .orderBy(asc(paperTrades.exitTime))
       .limit(500);
 
-    return computeTradeAnalytics(closedPaper, Number(portfolio.dayStartValue ?? 500_000));
+    return { ...computeTradeAnalytics(closedPaper, Number(portfolio.dayStartValue ?? 500_000)), disciplineScorePct };
   })
   .get('/:id', async ({ params, userId, set }) => {
     if (!requireAuth(userId, set)) return { error: 'Unauthorized' };
@@ -238,6 +251,9 @@ function computeTradeAnalytics(
     totalTrades > 0
       ? (winCount / totalTrades) * avgWin - (lossCount / totalTrades) * avgLoss
       : 0;
+  const payoffRatio = avgLoss > 0 ? Number((avgWin / avgLoss).toFixed(2)) : null;
+  const oneRUnit = Math.max(1, initialCapital * 0.01);
+  const avgRMultiple = Number((expectancy / oneRUnit).toFixed(2));
 
   return {
     totalTrades,
@@ -251,6 +267,8 @@ function computeTradeAnalytics(
     avgLoss: Number(avgLoss.toFixed(2)),
     profitFactor: Number(profitFactor.toFixed(2)),
     expectancy: Number(expectancy.toFixed(2)),
+    payoffRatio,
+    avgRMultiple,
     maxDrawdown: Number(maxDrawdown.toFixed(2)),
     maxDrawdownPct: Number(maxDrawdownPct.toFixed(2)),
     byExitReason,

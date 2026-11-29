@@ -81,6 +81,9 @@ export function DashboardPage() {
     avgLoss: number;
     profitFactor: number;
     expectancy: number;
+    payoffRatio?: number | null;
+    avgRMultiple?: number;
+    disciplineScorePct?: number | null;
     maxDrawdown: number;
     maxDrawdownPct: number;
   }>({
@@ -337,9 +340,16 @@ export function DashboardPage() {
               </CardDescription>
             </div>
             {analytics && analytics.totalTrades > 0 && (
-              <Badge variant={analytics.totalNetPnl >= 0 ? 'success' : 'danger'}>
-                Net {analytics.totalNetPnl >= 0 ? '+' : ''}₹{analytics.totalNetPnl.toLocaleString('en-IN')}
-              </Badge>
+              <div className="flex items-center gap-1.5">
+                {analytics.disciplineScorePct !== undefined && analytics.disciplineScorePct !== null && (
+                  <Badge variant={analytics.disciplineScorePct >= 80 ? 'success' : 'warning'}>
+                    Discipline {analytics.disciplineScorePct}%
+                  </Badge>
+                )}
+                <Badge variant={analytics.totalNetPnl >= 0 ? 'success' : 'danger'}>
+                  Net {analytics.totalNetPnl >= 0 ? '+' : ''}₹{analytics.totalNetPnl.toLocaleString('en-IN')}
+                </Badge>
+              </div>
             )}
           </CardHeader>
           <CardContent>
@@ -369,6 +379,22 @@ export function DashboardPage() {
                     -₹{analytics.avgLoss.toFixed(2)}
                   </div>
                 </div>
+                {analytics.payoffRatio !== undefined && analytics.payoffRatio !== null && (
+                  <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+                    <div className="font-sans text-slate-400">Payoff Ratio</div>
+                    <div className="mt-1 text-base font-semibold text-sky-300">
+                      {analytics.payoffRatio.toFixed(2)}x
+                    </div>
+                  </div>
+                )}
+                {analytics.avgRMultiple !== undefined && (
+                  <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+                    <div className="font-sans text-slate-400">Avg R / Trade</div>
+                    <div className={`mt-1 text-base font-semibold ${analytics.avgRMultiple >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                      {analytics.avgRMultiple >= 0 ? '+' : ''}{analytics.avgRMultiple.toFixed(2)}R
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <p className="py-4 text-xs text-slate-400">

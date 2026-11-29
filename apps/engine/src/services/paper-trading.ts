@@ -4,6 +4,7 @@ import { evaluateDisciplineGuardrails, getISTDateString } from '@groww-trading/s
 import {
   calculateTradePnL,
   DEFAULT_COST_CONFIG,
+  evaluateRunnerExit,
   getLotSize,
   StreamingSignalGenerator,
   type CandleResampled,
@@ -20,9 +21,20 @@ import {
 import type { GrowwClient } from './groww-client';
 import type { MarketDataService } from './market-data';
 
+interface PaperRunnerState {
+  stopLoss: number;
+  initialRiskPoints: number;
+  partialScaledOut: boolean;
+  highestPrice: number;
+  lowestPrice: number;
+  mfe: number;
+  mae: number;
+}
+
 export class PaperTradingEngine {
   private logger: pino.Logger;
   private peakDailyPnlByPortfolio = new Map<string, { istDate: string; peak: number }>();
+  private runnerStateBySymbol = new Map<string, PaperRunnerState>();
 
   constructor(
     private db: any,
@@ -102,6 +114,61 @@ export class PaperTradingEngine {
       const entry = Number(pos.avgEntryPrice);
       const dir = pos.side === 'LONG' ? 1 : -1;
       const unrealized = (ltp - entry) * pos.quantity * dir;
+
+      let runner = this.runnerStateBySymbol.get(pos.optionSymbol);
+      if (!runner) {
+        const initRisk = Math.max(1, entry * 0.15);
+        runner = {
+          stopLoss: pos.side === 'LONG' ? Math.max(0.05, entry - initRisk) : entry + initRisk,
+          initialRiskPoints: initRisk,
+          partialScaledOut: false,
+          highestPrice: ltp,
+          lowestPrice: ltp,
+          mfe: Math.max(0, unrealized),
+          mae: Math.min(0, unrealized),
+        };
+        this.runnerStateBySymbol.set(pos.optionSymbol, runner);
+      } else {
+        runner.highestPrice = Math.max(runner.highestPrice, ltp);
+        runner.lowestPrice = Math.min(runner.lowestPrice, ltp);
+        runner.mfe = Math.max(runner.mfe, unrealized);
+        runner.mae = Math.min(runner.mae, unrealized);
+      }
+
+      const decision = evaluateRunnerExit({
+        side: pos.side === 'LONG' ? 'LONG' : 'SHORT',
+        entryPrice: entry,
+        currentPrice: ltp,
+        currentStopLoss: runner.stopLoss,
+        initialRiskPoints: runner.initialRiskPoints,
+        partialScaledOut: runner.partialScaledOut,
+        highestSinceEntry: runner.highestPrice,
+        lowestSinceEntry: runner.lowestPrice,
+      });
+
+      if (decision.action === 'MOVE_SL') {
+        runner.stopLoss = decision.nextStopLoss;
+        this.logger.info({ symbol: pos.optionSymbol, nextSL: decision.nextStopLoss, r: decision.rMultiple.toFixed(2) }, 'Paper runner SL updated');
+      } else if (decision.action === 'SCALE_OUT_PARTIAL') {
+        runner.partialScaledOut = true;
+        runner.stopLoss = decision.nextStopLoss;
+        this.logger.info({ symbol: pos.optionSymbol, nextSL: decision.nextStopLoss, r: decision.rMultiple.toFixed(2) }, 'Paper runner +1.5R profit locked');
+      } else if (decision.action === 'EXIT_ALL') {
+        this.logger.info({ symbol: pos.optionSymbol, ltp, r: decision.rMultiple.toFixed(2) }, 'Paper runner stop-loss triggered');
+        await this.db
+          .update(paperPositions)
+          .set({
+            currentPrice: ltp.toFixed(4),
+            unrealizedPnl: '0',
+            realizedPnl: unrealized.toFixed(2),
+            closedAt: new Date(),
+            closedReason: 'RUNNER_SL_HIT',
+          })
+          .where(eq(paperPositions.id, pos.id));
+        this.runnerStateBySymbol.delete(pos.optionSymbol);
+        continue;
+      }
+
       totalUnrealized += unrealized;
 
       await this.db
