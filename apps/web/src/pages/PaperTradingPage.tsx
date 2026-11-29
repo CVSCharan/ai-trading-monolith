@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { Input } from '../components/ui/input';
 import { Select } from '../components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
-import { Skeleton, SkeletonTable } from '../components/ui/skeleton';
+import { SkeletonTable } from '../components/ui/skeleton';
 import { QueryErrorState } from '../components/ui/query-feedback';
 import { calculateLegCosts, calculatePositionSize, DEFAULT_COST_CONFIG } from '@groww-trading/strategy-core';
 import { toast } from '../components/ui/use-toast';

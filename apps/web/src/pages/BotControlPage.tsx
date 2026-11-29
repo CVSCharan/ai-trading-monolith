@@ -11,7 +11,7 @@ import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Select } from '../components/ui/select';
-import { Skeleton, SkeletonMetricCard } from '../components/ui/skeleton';
+import { SkeletonMetricCard } from '../components/ui/skeleton';
 import { QueryErrorState } from '../components/ui/query-feedback';
 import { toast } from '../components/ui/use-toast';
 import { fetchJson } from '../lib/api';

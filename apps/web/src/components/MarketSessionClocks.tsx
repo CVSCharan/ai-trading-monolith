@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, Clock, Globe, X, AlertTriangle, CheckCircle, ShieldAlert } from 'lucide-react';
+import { Bell, Clock, Globe, X, AlertTriangle, ShieldAlert } from 'lucide-react';
 import { Badge } from './ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';

@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowUpRight, BookOpen, CheckCircle2, Clock, HelpCircle, ShieldCheck, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, BookOpen, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';

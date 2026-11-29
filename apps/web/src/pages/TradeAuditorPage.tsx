@@ -4,14 +4,10 @@ import {
   Activity,
   ArrowRight,
   BookOpen,
-  Calendar,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   History,
   ShieldCheck,
-  TrendingDown,
-  TrendingUp,
 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { TradeCandlestickChart, type ChartCandle } from '../components/charts/TradeCandlestickChart';
