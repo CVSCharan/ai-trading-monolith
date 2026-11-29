@@ -24,6 +24,7 @@ import { LiveTradingEngine, type LiveRiskConfig } from './services/live-trading'
 import { BrokerOrderSyncService } from './services/broker-order-sync';
 import { TradingScheduler } from './services/scheduler';
 import { AlertEvaluatorService } from './services/alert-evaluator';
+import { LeaderLockService } from './services/leader-lock';
 
 // Logger (human-readable in dev, JSON + secret redaction in production)
 const logger = pino({
@@ -88,6 +89,7 @@ const scheduler = new TradingScheduler(db, logger, growwClient, alerting, wsMana
 const alertEvaluator = new AlertEvaluatorService(db, logger, alerting, (channel, payload, targetUserId) => {
   wsManager.broadcast(channel, payload, targetUserId);
 });
+const leaderLock = new LeaderLockService(logger);
 
 // Main engine loop state
 let isShuttingDown = false;
@@ -99,8 +101,9 @@ const app = new Elysia()
   .use(jwt({ secret: config.jwtSecret }))
   .get('/health', () => ({ status: 'ok', timestamp: new Date().toISOString() }))
   .get('/ready', ({ set }) => {
-    set.status = engineReady ? 200 : 503;
-    return { ready: engineReady };
+    const isReady = engineReady && leaderLock.isLeader();
+    set.status = isReady ? 200 : 503;
+    return { ready: isReady, leader: leaderLock.isLeader(), hostId: config.hostId };
   })
   .get('/metrics', () => ({ /* basic metrics */ }))
   .listen(config.port);
@@ -114,6 +117,9 @@ const STATE_PUBLISH_INTERVAL = 5000; // 5 seconds
 
 async function startEngine() {
   logger.info('Starting trading engine...');
+
+  // 0. Acquire PostgreSQL Session Advisory Lock (Split-Brain Disaster Prevention)
+  await leaderLock.acquire();
 
   // Load Groww credentials and authenticate (non-fatal in dev if none configured yet)
   try {
@@ -422,6 +428,9 @@ async function shutdown() {
 
   // Close Groww client
   await growwClient.close();
+
+  // Release PostgreSQL single-leader advisory lock
+  await leaderLock.release();
 
   // Close database
   await pgClient.end();

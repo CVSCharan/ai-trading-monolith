@@ -63,9 +63,11 @@ In quantitative and mission-critical financial trading, system resilience is div
 
 ## 3. Pillar 1: Disaster Prevention Safeguards
 
-1. **Single-Leader Advisory Lock (`pg_try_advisory_lock` — Option 1):**
+1. **Single-Leader Advisory Lock (`apps/engine/src/services/leader-lock.ts` — ✅ Implemented):**
    - **Hazard:** Running two instances of `apps/engine` simultaneously (e.g., during blue-green deployment, container restart race conditions, or autoscaling errors) causes **split-brain execution**, double order routing, and conflicting stop-losses.
-   - **Prevention:** The engine process acquires a PostgreSQL session-level advisory lock (`pg_try_advisory_lock(0x41495452)`) on boot. If the lock is held, the secondary process exits immediately or idles in hot-standby. Locks release automatically upon process termination.
+   - **Prevention:** The engine process acquires a dedicated PostgreSQL session-level advisory lock (`pg_try_advisory_lock(0x41495452)`) on boot before initializing broker connections or starting reconciliation. If the lock is held, the secondary process exits immediately (fail-fast, default) or idles in hot-standby (`LEADER_LOCK_STANDBY_MODE=true`).
+   - **Liveness & Readiness:** The `/ready` endpoint reports HTTP 200 only when both `engineReady` and `leaderLock.isLeader()` are true, allowing container orchestrators (Kubernetes / ECS / Docker Compose) to route traffic or hold standby replicas safely.
+   - **Automatic Release:** PostgreSQL automatically releases the advisory lock as soon as the dedicated TCP session closes or upon ungraceful process crash.
 2. **Idempotent Order Execution & Immutable Audit Logs:**
    - Every live order generates a deterministic UUID idempotency key (`live_fills`) to prevent duplicate order placement during network retries.
    - `audit_logs` is strictly `INSERT`-only (enforced via database trigger) for compliance with SEBI and NSE Circular INSP77559.

@@ -38,6 +38,11 @@ const EnvSchema = z.object({
   DEFAULT_MAX_DAILY_LOSS_PCT: z.coerce.number().default(2),
   DEFAULT_MAX_POSITIONS: z.coerce.number().default(3),
   DEFAULT_PER_TRADE_RISK_PCT: z.coerce.number().default(1),
+
+  // Disaster Prevention: Single-Leader PostgreSQL Advisory Lock
+  ENABLE_LEADER_LOCK: z.coerce.boolean().default(true),
+  LEADER_LOCK_STANDBY_MODE: z.coerce.boolean().default(false),
+  LEADER_LOCK_KEY: z.coerce.number().default(1095325010), // 0x41495452 ('AITR')
 });
 
 export type Env = z.infer<typeof EnvSchema>;
@@ -62,6 +67,11 @@ export const config = {
   statePublishInterval: env.STATE_PUBLISH_INTERVAL,
   reconcileOnStart: env.RECONCILE_ON_START,
   maxReconciliationDays: env.MAX_RECONCILIATION_DAYS,
+  leaderLock: {
+    enabled: env.ENABLE_LEADER_LOCK,
+    standbyMode: env.LEADER_LOCK_STANDBY_MODE,
+    key: env.LEADER_LOCK_KEY,
+  },
   defaultRisk: {
     maxDailyLossPct: env.DEFAULT_MAX_DAILY_LOSS_PCT,
     maxPositions: env.DEFAULT_MAX_POSITIONS,
