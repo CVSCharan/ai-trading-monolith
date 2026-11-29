@@ -34,6 +34,12 @@ export function StrategyBuilderPage() {
   const [contractType, setContractType] = useState<'OPTIONS' | 'FUTURES' | 'EQUITY_CASH'>('OPTIONS');
   const [productType, setProductType] = useState<'MIS' | 'NRML' | 'CNC'>('MIS');
   const [lots, setLots] = useState(1);
+  const [minAdx, setMinAdx] = useState(18);
+  const [requireVwapAlignment, setRequireVwapAlignment] = useState(true);
+  const [minConfluence, setMinConfluence] = useState(3);
+  const [breakevenAtR, setBreakevenAtR] = useState(1.0);
+  const [partialScaleOutAtR, setPartialScaleOutAtR] = useState(1.5);
+  const [runnerTrailMode, setRunnerTrailMode] = useState<'EMA_21' | 'SUPERTREND' | 'ATR_CHANDELIER'>('EMA_21');
 
   const { data, error, refetch } = useQuery<{ strategies: StrategyRow[] }>({
     queryKey: ['strategies'],
@@ -65,6 +71,27 @@ export function StrategyBuilderPage() {
             assetClass: contractType === 'EQUITY_CASH' ? 'EQUITY_CASH' : assetClass,
             contractType,
             productType,
+            ruleSpec: {
+              regime: {
+                minAdx,
+                requireVwapAlignment,
+              },
+              entry: {
+                useEmaCrossover: true,
+                useSuperTrend: true,
+                useRsiFilter: true,
+                rsiBullMin: 55,
+                rsiBearMax: 45,
+                minConfluence,
+              },
+              exit: {
+                atrStopMultiplier: 1.5,
+                breakevenAtR,
+                partialScaleOutAtR,
+                partialScaleOutPct: 50,
+                runnerTrailMode,
+              },
+            },
           },
         }),
       }),
@@ -188,6 +215,88 @@ export function StrategyBuilderPage() {
               className="mt-1"
             />
           </label>
+
+          <div className="md:col-span-3 rounded-xl border border-slate-800/80 bg-slate-950/60 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-semibold uppercase tracking-wider text-sky-300">
+                  Regime Filter &amp; 3-Stage Runner Rules
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  Skip sideways chop, require multi-indicator confluence, and trail big trends after locking 1R breakeven
+                </p>
+              </div>
+              <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <Switch
+                  checked={requireVwapAlignment}
+                  onCheckedChange={setRequireVwapAlignment}
+                  aria-label="Require VWAP alignment"
+                />
+                <span>Require VWAP Alignment</span>
+              </label>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <label className="text-xs text-slate-400">
+                Min ADX (Chop Gate)
+                <Input
+                  type="number"
+                  min={0}
+                  max={50}
+                  value={minAdx}
+                  onChange={(e) => setMinAdx(Number(e.target.value))}
+                  className="mt-1 font-mono"
+                />
+              </label>
+              <label className="text-xs text-slate-400">
+                Min Confluence (1–4)
+                <Input
+                  type="number"
+                  min={1}
+                  max={4}
+                  value={minConfluence}
+                  onChange={(e) => setMinConfluence(Number(e.target.value))}
+                  className="mt-1 font-mono"
+                />
+              </label>
+              <label className="text-xs text-slate-400">
+                Breakeven Lock (R)
+                <Input
+                  type="number"
+                  step="0.1"
+                  min={0.5}
+                  max={3}
+                  value={breakevenAtR}
+                  onChange={(e) => setBreakevenAtR(Number(e.target.value))}
+                  className="mt-1 font-mono"
+                />
+              </label>
+              <label className="text-xs text-slate-400">
+                Partial Scale-Out (R)
+                <Input
+                  type="number"
+                  step="0.1"
+                  min={1}
+                  max={5}
+                  value={partialScaleOutAtR}
+                  onChange={(e) => setPartialScaleOutAtR(Number(e.target.value))}
+                  className="mt-1 font-mono"
+                />
+              </label>
+              <label className="text-xs text-slate-400">
+                Runner Trail Mode
+                <Select
+                  value={runnerTrailMode}
+                  onChange={(e) => setRunnerTrailMode(e.target.value as 'EMA_21' | 'SUPERTREND' | 'ATR_CHANDELIER')}
+                  className="mt-1"
+                >
+                  <option value="EMA_21">21 EMA Structure</option>
+                  <option value="SUPERTREND">SuperTrend (10,3)</option>
+                  <option value="ATR_CHANDELIER">ATR Chandelier (2.5x)</option>
+                </Select>
+              </label>
+            </div>
+          </div>
 
           <div className="flex items-end">
             <Button

@@ -26,7 +26,7 @@
 | Phase | Scope | Status | Key Deliverables |
 | --- | --- | --- | --- |
 | **Phase 1** | **Mindset & EOD Profit Lock Guardrails** | `COMPLETED` | `dailyProfitTargetPct`, `profitLockFloorPct`, `maxTradesPerDay`, `consecutiveLossCooldownMins` across `shared`, `api`, `engine`, and `SettingsPage` |
-| **Phase 2** | **Indicator Library & Custom Rule Builder** | `PLANNED` | `VWAP`, `RSI(14)`, `ADX(14)`, `SuperTrend` in `packages/strategy-core`; `RuleSpec` JSON DSL + visual builder in `StrategyBuilderPage` |
+| **Phase 2** | **Indicator Library & Custom Rule Builder** | `COMPLETED` | `VWAP`, `RSI(14)`, `ADX(14)`, `SuperTrend` in `packages/strategy-core`; `RuleSpec` Regime & 3-Stage Runner Evaluator + builder UI in `StrategyBuilderPage` |
 | **Phase 3** | **Accuracy & Rule-Adherence Analytics** | `PLANNED` | `MFE` / `MAE` tracking, `Payoff Ratio`, and automated `Rule Adherence %` scoring in `TradeAuditorPage` & `TradeJournalCard` |
 
 ---

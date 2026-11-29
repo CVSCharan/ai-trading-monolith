@@ -10,10 +10,13 @@ export * from './indicators/ema';
 export * from './indicators/resample';
 export * from './indicators/crossover';
 export * from './indicators/atr';
+export * from './indicators/adx';
+export * from './indicators/supertrend';
 
 // Signals
 export * from './signals/generator';
 export * from './signals/multi-strategy';
+export * from './signals/rule-engine';
 
 // Execution
 export * from './execution/instrument-resolver';
