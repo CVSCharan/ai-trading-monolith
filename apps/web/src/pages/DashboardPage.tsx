@@ -9,7 +9,7 @@ import { MarketSessionsDashboardCard } from '../components/MarketSessionClocks';
 import { Badge } from '../components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
-import { Skeleton, SkeletonChart, SkeletonMarketGrid, SkeletonMetricCard, SkeletonTable } from '../components/ui/skeleton';
+import { Skeleton, SkeletonMarketGrid, SkeletonMetricCard, SkeletonTable } from '../components/ui/skeleton';
 import { QueryErrorState } from '../components/ui/query-feedback';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { fetchJson } from '../lib/api';
@@ -119,39 +119,52 @@ export function DashboardPage() {
 
   if (isLoading && !paper) {
     return (
-      <div className="space-y-6" aria-busy="true" aria-label="Loading dashboard data">
-        <div className="flex items-center justify-between">
-          <div className="space-y-2">
-            <Skeleton className="h-8 w-64" />
-            <Skeleton className="h-4 w-80" />
+      <div className="space-y-5" aria-busy="true" aria-label="Loading dashboard data">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1.5">
+            <Skeleton className="h-7 w-60" />
+            <Skeleton className="h-3.5 w-72" />
           </div>
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
             <Skeleton className="h-8 w-28 rounded-lg" />
             <Skeleton className="h-8 w-28 rounded-lg" />
+            <Skeleton className="h-8 w-24 rounded-lg" />
           </div>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <SkeletonMetricCard />
           <SkeletonMetricCard />
           <SkeletonMetricCard />
           <SkeletonMetricCard />
         </div>
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="lg:col-span-2">
-            <SkeletonChart height="h-64" />
+        <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-4 space-y-3">
+          <Skeleton className="h-4 w-44" />
+          <SkeletonMarketGrid />
+        </div>
+        <div className="grid gap-5 xl:grid-cols-12">
+          <div className="xl:col-span-7 rounded-xl border border-slate-800 bg-slate-900/40 p-5 space-y-3">
+            <Skeleton className="h-5 w-40" />
+            <SkeletonTable rows={4} cols={5} />
           </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-4 space-y-3">
+          <div className="xl:col-span-5 rounded-xl border border-slate-800 bg-slate-900/40 p-5 space-y-3">
+            <Skeleton className="h-5 w-36" />
+            <div className="grid grid-cols-2 gap-3">
+              <Skeleton className="h-16 rounded-lg" />
+              <Skeleton className="h-16 rounded-lg" />
+              <Skeleton className="h-16 rounded-lg" />
+              <Skeleton className="h-16 rounded-lg" />
+            </div>
+          </div>
+        </div>
+        <div className="grid gap-5 xl:grid-cols-12">
+          <div className="xl:col-span-5 rounded-xl border border-slate-800 bg-slate-900/40 p-5 space-y-3">
             <Skeleton className="h-5 w-32" />
             <SkeletonTable rows={4} cols={2} />
           </div>
-        </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-4 space-y-3">
-          <Skeleton className="h-5 w-40" />
-          <SkeletonTable rows={4} cols={5} />
-        </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-4 space-y-3">
-          <Skeleton className="h-5 w-48" />
-          <SkeletonMarketGrid />
+          <div className="xl:col-span-7 rounded-xl border border-slate-800 bg-slate-900/40 p-5 space-y-3">
+            <Skeleton className="h-5 w-36" />
+            <SkeletonTable rows={4} cols={4} />
+          </div>
         </div>
       </div>
     );

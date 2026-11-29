@@ -5,7 +5,7 @@ import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Select } from '../components/ui/select';
-import { SkeletonTable } from '../components/ui/skeleton';
+import { Skeleton } from '../components/ui/skeleton';
 import { QueryErrorState } from '../components/ui/query-feedback';
 import { MarketScannerCard } from '../components/MarketScannerCard';
 import { fetchJson } from '../lib/api';
@@ -231,7 +231,22 @@ export function MarketPulsePage() {
 
         <CardContent className="pt-4">
           {isNewsLoading ? (
-            <SkeletonTable rows={5} cols={3} />
+            <div className="grid gap-4 md:grid-cols-2" aria-busy="true">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="rounded-xl border border-slate-800 bg-slate-950/50 p-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex gap-2">
+                      <Skeleton className="h-5 w-16 rounded-full" />
+                      <Skeleton className="h-5 w-16 rounded-full" />
+                    </div>
+                    <Skeleton className="h-3.5 w-24" />
+                  </div>
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-4/5" />
+                  <Skeleton className="h-16 w-full rounded-lg" />
+                </div>
+              ))}
+            </div>
           ) : items.length === 0 ? (
             <div className="py-10 text-center space-y-2.5">
               <Newspaper className="h-8 w-8 text-slate-500 mx-auto" />
