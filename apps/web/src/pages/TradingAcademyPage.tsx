@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import {
   Activity,
   ArrowRight,
@@ -22,12 +22,27 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Select } from '../components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { ZeroToTraderCurriculum } from '../components/ZeroToTraderCurriculum';
 import { NomenclatureGlossary } from '../components/NomenclatureGlossary';
+import { cn } from '../lib/utils';
+
+const ACADEMY_MODULES = [
+  { key: 'curriculum', to: '/academy/curriculum', label: '0. Zero-to-Trader Path', icon: BookOpen, color: 'text-emerald-400' },
+  { key: 'strategy', to: '/academy/strategy', label: '1. Strategy Mechanics', icon: Activity, color: 'text-sky-400' },
+  { key: 'verification', to: '/academy/verification', label: '2. Cross-Verify Protocol', icon: CheckCircle2, color: 'text-emerald-400' },
+  { key: 'greeks', to: '/academy/greeks', label: '3. Options Greeks', icon: Percent, color: 'text-amber-400' },
+  { key: 'calculator', to: '/academy/calculator', label: '4. Interactive Verifier', icon: Calculator, color: 'text-violet-400' },
+  { key: 'regulatory', to: '/academy/regulatory', label: '5. Regulatory Invariants', icon: Scale, color: 'text-rose-400' },
+  { key: 'glossary', to: '/academy/glossary', label: '6. Nomenclature & IDs', icon: BookOpen, color: 'text-sky-400' },
+] as const;
+
+type AcademySection = (typeof ACADEMY_MODULES)[number]['key'];
 
 export function TradingAcademyPage() {
-  const [activeTab, setActiveTab] = useState('curriculum');
+  const { section } = useParams<{ section?: string }>();
+  const activeSection: AcademySection = ACADEMY_MODULES.some((m) => m.key === section)
+    ? (section as AcademySection)
+    : 'curriculum';
 
   // Interactive Cross-Verification Calculator State
   const [calcIndex, setCalcIndex] = useState<'NIFTY' | 'BANKNIFTY'>('NIFTY');
@@ -113,51 +128,26 @@ export function TradingAcademyPage() {
         </div>
       </div>
 
-      {/* Main Tabs Curriculum */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="w-full justify-start p-1 bg-slate-900/80 border-slate-800 flex-wrap">
-          <TabsTrigger value="curriculum" className="gap-2">
-            <BookOpen className="h-3.5 w-3.5 text-emerald-400" />
-            0. Zero-to-Trader Path
-          </TabsTrigger>
-          <TabsTrigger value="strategy" className="gap-2">
-            <Activity className="h-3.5 w-3.5 text-sky-400" />
-            1. Strategy Mechanics
-          </TabsTrigger>
-          <TabsTrigger value="verification" className="gap-2">
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-            2. Cross-Verify Protocol
-          </TabsTrigger>
-          <TabsTrigger value="greeks" className="gap-2">
-            <Percent className="h-3.5 w-3.5 text-amber-400" />
-            3. Options Greeks
-          </TabsTrigger>
-          <TabsTrigger value="calculator" className="gap-2">
-            <Calculator className="h-3.5 w-3.5 text-violet-400" />
-            4. Interactive Verifier
-          </TabsTrigger>
-          <TabsTrigger value="regulatory" className="gap-2">
-            <Scale className="h-3.5 w-3.5 text-rose-400" />
-            5. Regulatory Invariants
-          </TabsTrigger>
-          <TabsTrigger value="glossary" className="gap-2">
-            <BookOpen className="h-3.5 w-3.5 text-sky-400" />
-            6. Nomenclature &amp; IDs
-          </TabsTrigger>
-        </TabsList>
+      {/* Main Content + LinkedIn-style Sticky Right Rail */}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] items-start">
+        <div className="min-w-0 space-y-6">
+        {activeSection === 'curriculum' && (
+          <div className="space-y-6">
+            <ZeroToTraderCurriculum />
+          </div>
+        )}
 
-        <TabsContent value="curriculum" className="space-y-6">
-          <ZeroToTraderCurriculum />
-        </TabsContent>
-
-        <TabsContent value="glossary" className="space-y-6">
-          <NomenclatureGlossary />
-        </TabsContent>
+        {activeSection === 'glossary' && (
+          <div className="space-y-6">
+            <NomenclatureGlossary />
+          </div>
+        )}
 
         {/* =========================================================================
             MODULE 1: STRATEGY MECHANICS
            ========================================================================= */}
-        <TabsContent value="strategy" className="space-y-6">
+        {activeSection === 'strategy' && (
+          <div className="space-y-6">
           <div className="grid gap-6 lg:grid-cols-3">
             <Card className="lg:col-span-2 space-y-4">
               <CardHeader>
@@ -245,12 +235,14 @@ export function TradingAcademyPage() {
               </CardContent>
             </Card>
           </div>
-        </TabsContent>
+          </div>
+        )}
 
         {/* =========================================================================
             MODULE 2: CROSS-VERIFICATION PROTOCOL
            ========================================================================= */}
-        <TabsContent value="verification" className="space-y-6">
+        {activeSection === 'verification' && (
+          <div className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-white">
@@ -339,12 +331,14 @@ export function TradingAcademyPage() {
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
+          </div>
+        )}
 
         {/* =========================================================================
             MODULE 3: OPTIONS GREEKS
            ========================================================================= */}
-        <TabsContent value="greeks" className="space-y-6">
+        {activeSection === 'greeks' && (
+          <div className="space-y-6">
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
             <Card>
               <CardHeader className="pb-2">
@@ -403,12 +397,14 @@ export function TradingAcademyPage() {
               </CardContent>
             </Card>
           </div>
-        </TabsContent>
+          </div>
+        )}
 
         {/* =========================================================================
             MODULE 4: INTERACTIVE CROSS-VERIFICATION CALCULATOR
            ========================================================================= */}
-        <TabsContent value="calculator" className="space-y-6">
+        {activeSection === 'calculator' && (
+          <div className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-white">
@@ -561,12 +557,14 @@ export function TradingAcademyPage() {
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
+          </div>
+        )}
 
         {/* =========================================================================
             MODULE 5: REGULATORY INVARIANTS
            ========================================================================= */}
-        <TabsContent value="regulatory" className="space-y-6">
+        {activeSection === 'regulatory' && (
+          <div className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-white">
@@ -625,8 +623,76 @@ export function TradingAcademyPage() {
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
-      </Tabs>
+          </div>
+        )}
+        </div>
+
+        {/* LinkedIn-Style Sticky Right-Half Rail */}
+        <aside className="lg:sticky lg:top-6 space-y-4">
+          <Card className="border-slate-800/80 bg-slate-900/75 backdrop-blur-xl">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold text-white">Handbook Modules</CardTitle>
+              <CardDescription className="text-xs">Jump directly to any curriculum module</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-1">
+              {ACADEMY_MODULES.map((mod) => {
+                const Icon = mod.icon;
+                const isActive = activeSection === mod.key;
+                return (
+                  <Link
+                    key={mod.key}
+                    to={mod.to}
+                    className={cn(
+                      'flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs transition-colors border',
+                      isActive
+                        ? 'bg-emerald-500/15 text-emerald-300 font-medium border-emerald-500/30'
+                        : 'text-slate-300 hover:bg-slate-800/70 hover:text-white border-transparent',
+                    )}
+                  >
+                    <Icon className={cn('h-3.5 w-3.5 shrink-0', mod.color)} />
+                    <span className="truncate">{mod.label}</span>
+                  </Link>
+                );
+              })}
+            </CardContent>
+          </Card>
+
+          <Card className="border-slate-800/80 bg-slate-900/75 backdrop-blur-xl">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold text-white">Key Risk Invariants</CardTitle>
+              <CardDescription className="text-xs">Always enforced server-side</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2.5 text-xs text-slate-300">
+              <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
+                <span className="text-slate-400">Order Type</span>
+                <Badge variant="info">LIMIT +1% Buffer</Badge>
+              </div>
+              <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
+                <span className="text-slate-400">Square-off Cutoff</span>
+                <span className="font-mono text-amber-300">15:15 IST</span>
+              </div>
+              <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
+                <span className="text-slate-400">Audit Standard</span>
+                <span className="font-mono text-emerald-300">NSE INSP77559</span>
+              </div>
+              <div className="pt-1 flex flex-col gap-2">
+                <Link to="/paper-trading">
+                  <Button variant="outline" size="sm" className="w-full justify-between text-xs">
+                    Practice in Paper Desk
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </Link>
+                <Link to="/trade-auditor">
+                  <Button variant="outline" size="sm" className="w-full justify-between text-xs">
+                    Verify in Trade Auditor
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
     </div>
   );
 }

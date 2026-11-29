@@ -3,6 +3,7 @@ import {
   BarChart3,
   BookOpen,
   Bot,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Layers,
@@ -16,16 +17,23 @@ import {
   UserCircle2,
   X,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/utils';
+
+export interface SubNavItem {
+  to: string;
+  label: string;
+}
 
 export interface NavItem {
   to: string;
   label: string;
   icon: typeof Activity;
   demoAllowed: boolean;
+  children?: SubNavItem[];
 }
 
 export const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
@@ -44,7 +52,21 @@ export const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
       { to: '/strategy/builder', label: 'Strategy Builder', icon: LineChart, demoAllowed: true },
       { to: '/backtest', label: 'Backtests', icon: BarChart3, demoAllowed: true },
       { to: '/trade-auditor', label: 'Trade Auditor', icon: TrendingUp, demoAllowed: true },
-      { to: '/academy', label: 'Strategy Handbook', icon: BookOpen, demoAllowed: true },
+      {
+        to: '/academy',
+        label: 'Strategy Handbook',
+        icon: BookOpen,
+        demoAllowed: true,
+        children: [
+          { to: '/academy/curriculum', label: 'Zero-to-Trader Path' },
+          { to: '/academy/strategy', label: 'Strategy Mechanics' },
+          { to: '/academy/verification', label: 'Cross-Verify Protocol' },
+          { to: '/academy/greeks', label: 'Options Greeks' },
+          { to: '/academy/calculator', label: 'Interactive Verifier' },
+          { to: '/academy/regulatory', label: 'Regulatory Invariants' },
+          { to: '/academy/glossary', label: 'Nomenclature & IDs' },
+        ],
+      },
     ],
   },
   {
@@ -54,7 +76,17 @@ export const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
       { to: '/live-trading', label: 'Live Trading', icon: ShieldAlert, demoAllowed: false },
       { to: '/audit-logs', label: 'Audit Trail', icon: ScrollText, demoAllowed: true },
       { to: '/profile', label: 'Profile & Devices', icon: UserCircle2, demoAllowed: true },
-      { to: '/settings', label: 'Settings', icon: Settings, demoAllowed: false },
+      {
+        to: '/settings',
+        label: 'Settings',
+        icon: Settings,
+        demoAllowed: false,
+        children: [
+          { to: '/settings/brokers', label: 'Brokers (Groww & Upstox)' },
+          { to: '/settings/risk', label: 'Risk Guardrails' },
+          { to: '/settings/security', label: 'Security & 2FA' },
+        ],
+      },
     ],
   },
 ];
@@ -74,6 +106,31 @@ export function Sidebar({
 }: SidebarProps) {
   const location = useLocation();
   const { isDemo } = useAuth();
+  const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {};
+    for (const group of NAV_GROUPS) {
+      for (const item of group.items) {
+        if (item.children && location.pathname.startsWith(item.to)) {
+          initial[item.to] = true;
+        }
+      }
+    }
+    return initial;
+  });
+
+  useEffect(() => {
+    for (const group of NAV_GROUPS) {
+      for (const item of group.items) {
+        if (item.children && location.pathname.startsWith(item.to)) {
+          setExpandedMenus((prev) => (prev[item.to] ? prev : { ...prev, [item.to]: true }));
+        }
+      }
+    }
+  }, [location.pathname]);
+
+  const toggleMenu = (to: string) => {
+    setExpandedMenus((prev) => ({ ...prev, [to]: !prev[to] }));
+  };
 
   const content = (
     <aside
@@ -127,35 +184,79 @@ export function Sidebar({
                   {group.title}
                 </div>
               )}
-              {group.items.map(({ to, label, icon: Icon, demoAllowed }) => {
+              {group.items.map(({ to, label, icon: Icon, demoAllowed, children }) => {
                 const active = to === '/' ? location.pathname === '/' : location.pathname.startsWith(to);
                 const locked = isDemo && !demoAllowed;
+                const hasChildren = Boolean(children && children.length > 0);
+                const isExpanded = hasChildren && !locked && Boolean(expandedMenus[to]);
+
                 const linkEl = (
-                  <Link
-                    key={to}
-                    to={locked ? '#' : to}
-                    onClick={(e) => {
-                      if (locked) {
-                        e.preventDefault();
-                      } else {
-                        onCloseMobile();
-                      }
-                    }}
-                    aria-label={collapsed ? label : undefined}
-                    className={cn(
-                      'flex items-center rounded-xl py-2 text-sm transition-colors border',
-                      collapsed ? 'justify-center px-2' : 'gap-3 px-3',
-                      locked
-                        ? 'text-slate-400 opacity-75 cursor-not-allowed border-transparent'
-                        : active
-                        ? 'bg-emerald-500/15 text-emerald-300 font-medium border-emerald-500/30 shadow-sm'
-                        : 'text-slate-300 hover:bg-slate-800/70 hover:text-white border-transparent',
+                  <div key={to} className="space-y-1">
+                    <div className="flex items-center gap-1">
+                      <Link
+                        to={locked ? '#' : hasChildren && children?.[0] ? children[0].to : to}
+                        onClick={(e) => {
+                          if (locked) {
+                            e.preventDefault();
+                            return;
+                          }
+                          if (hasChildren && !collapsed) {
+                            setExpandedMenus((prev) => ({ ...prev, [to]: true }));
+                          }
+                          onCloseMobile();
+                        }}
+                        aria-label={collapsed ? label : undefined}
+                        className={cn(
+                          'flex flex-1 min-w-0 items-center rounded-xl py-2 text-sm transition-colors border',
+                          collapsed ? 'justify-center px-2' : 'gap-3 px-3',
+                          locked
+                            ? 'text-slate-400 opacity-75 cursor-not-allowed border-transparent'
+                            : active
+                            ? 'bg-emerald-500/15 text-emerald-300 font-medium border-emerald-500/30 shadow-sm'
+                            : 'text-slate-300 hover:bg-slate-800/70 hover:text-white border-transparent',
+                        )}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" />
+                        {!collapsed && <span className="flex-1 truncate">{label}</span>}
+                        {!collapsed && locked && <Lock className="h-3 w-3 text-slate-400" />}
+                      </Link>
+                      {!collapsed && hasChildren && !locked && (
+                        <button
+                          type="button"
+                          onClick={() => toggleMenu(to)}
+                          aria-label={isExpanded ? `Collapse ${label}` : `Expand ${label}`}
+                          className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800/70 hover:text-white transition-colors"
+                        >
+                          {isExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                        </button>
+                      )}
+                    </div>
+
+                    {!collapsed && isExpanded && children && (
+                      <div className="ml-4 pl-3 border-l border-slate-800/90 space-y-0.5 py-0.5">
+                        {children.map((sub, idx) => {
+                          const subActive =
+                            location.pathname === sub.to ||
+                            (idx === 0 && location.pathname === to);
+                          return (
+                            <Link
+                              key={sub.to}
+                              to={sub.to}
+                              onClick={onCloseMobile}
+                              className={cn(
+                                'block rounded-lg px-2.5 py-1.5 text-xs transition-colors truncate',
+                                subActive
+                                  ? 'bg-emerald-500/10 text-emerald-300 font-medium'
+                                  : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200',
+                              )}
+                            >
+                              {sub.label}
+                            </Link>
+                          );
+                        })}
+                      </div>
                     )}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    {!collapsed && <span className="flex-1 truncate">{label}</span>}
-                    {!collapsed && locked && <Lock className="h-3 w-3 text-slate-400" />}
-                  </Link>
+                  </div>
                 );
 
                 if (!collapsed) return linkEl;

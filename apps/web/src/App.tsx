@@ -68,8 +68,10 @@ export function App() {
                       <Route path="/live-trading" element={<LiveTradingPage />} />
                       <Route path="/audit-logs" element={<AuditLogsPage />} />
                       <Route path="/academy" element={<TradingAcademyPage />} />
+                      <Route path="/academy/:section" element={<TradingAcademyPage />} />
                       <Route path="/profile" element={<ProfilePage />} />
                       <Route path="/settings" element={<SettingsPage />} />
+                      <Route path="/settings/:section" element={<SettingsPage />} />
                       <Route path="*" element={<NotFoundPage />} />
                     </Routes>
                   </Suspense>

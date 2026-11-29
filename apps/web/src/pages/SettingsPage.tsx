@@ -1,14 +1,23 @@
 import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Activity, CheckCircle2, ChevronDown, KeyRound, RefreshCw, ShieldCheck, Smartphone } from 'lucide-react';
+import { Activity, ArrowRight, CheckCircle2, ChevronDown, KeyRound, RefreshCw, ShieldAlert, ShieldCheck, Smartphone } from 'lucide-react';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { QueryErrorState } from '../components/ui/query-feedback';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { toast } from '../components/ui/use-toast';
 import { fetchJson } from '../lib/api';
+import { cn } from '../lib/utils';
+
+const SETTINGS_SECTIONS = [
+  { key: 'brokers', to: '/settings/brokers', label: 'Brokers (Groww & Upstox)', icon: Activity },
+  { key: 'risk', to: '/settings/risk', label: 'Risk Guardrails', icon: ShieldAlert },
+  { key: 'security', to: '/settings/security', label: 'Security & 2FA', icon: ShieldCheck },
+] as const;
+
+type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['key'];
 
 interface GrowwStatusResponse {
   connected: boolean;
@@ -38,6 +47,11 @@ interface TwoFactorStatusResponse {
 }
 
 export function SettingsPage() {
+  const { section } = useParams<{ section?: string }>();
+  const activeSection: SettingsSection = SETTINGS_SECTIONS.some((s) => s.key === section)
+    ? (section as SettingsSection)
+    : 'brokers';
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [totpToken, setTotpToken] = useState('');
@@ -244,14 +258,10 @@ export function SettingsPage() {
       {growwError && <QueryErrorState error={growwError} onRetry={() => void refetch()} title="Groww credential status is unavailable" />}
       {upstoxError && <QueryErrorState error={upstoxError} onRetry={() => void refetchUpstox()} title="Upstox status is unavailable" />}
 
-      <Tabs defaultValue="brokers" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="brokers">Brokers (Groww &amp; Upstox)</TabsTrigger>
-          <TabsTrigger value="risk">Risk Guardrails</TabsTrigger>
-          <TabsTrigger value="security">Security &amp; 2FA</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="security" className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] items-start">
+        <div className="min-w-0 space-y-6">
+        {activeSection === 'security' && (
+          <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -431,9 +441,11 @@ export function SettingsPage() {
             )}
           </CardContent>
         </Card>
-        </TabsContent>
+          </div>
+        )}
 
-        <TabsContent value="brokers" className="grid gap-6 lg:grid-cols-2">
+        {activeSection === 'brokers' && (
+          <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader className="flex-row items-start justify-between space-y-0">
             <div>
@@ -570,9 +582,11 @@ export function SettingsPage() {
           </div>
         </CardContent>
       </Card>
-        </TabsContent>
+          </div>
+        )}
 
-        <TabsContent value="risk">
+        {activeSection === 'risk' && (
+          <div>
       <Card>
         <CardHeader className="flex-row items-center justify-between space-y-0">
           <div>
@@ -678,8 +692,90 @@ export function SettingsPage() {
           </label>
         </CardContent>
       </Card>
-        </TabsContent>
-      </Tabs>
+          </div>
+        )}
+        </div>
+
+        {/* LinkedIn-Style Sticky Right-Half Operator Readiness Rail */}
+        <aside className="lg:sticky lg:top-6 space-y-4">
+          <Card className="border-slate-800/80 bg-slate-900/75 backdrop-blur-xl">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold text-white">Settings Sections</CardTitle>
+              <CardDescription className="text-xs">Switch configuration modules</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-1">
+              {SETTINGS_SECTIONS.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeSection === item.key;
+                return (
+                  <Link
+                    key={item.key}
+                    to={item.to}
+                    className={cn(
+                      'flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs transition-colors border',
+                      isActive
+                        ? 'bg-emerald-500/15 text-emerald-300 font-medium border-emerald-500/30'
+                        : 'text-slate-300 hover:bg-slate-800/70 hover:text-white border-transparent',
+                    )}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+                    <span className="truncate">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </CardContent>
+          </Card>
+
+          <Card className="border-slate-800/80 bg-slate-900/75 backdrop-blur-xl">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold text-white">Operator Readiness</CardTitle>
+              <CardDescription className="text-xs">Live broker &amp; security snapshot</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2.5 text-xs">
+              <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
+                <span className="text-slate-400">Groww TOTP</span>
+                <Badge variant={growwStatus?.connected ? 'success' : 'warning'}>
+                  {growwStatus?.connected ? 'Connected' : 'Pending'}
+                </Badge>
+              </div>
+              <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
+                <span className="text-slate-400">Upstox OAuth</span>
+                <Badge variant={upstoxStatus?.tradingConnected ? 'success' : 'default'}>
+                  {upstoxStatus?.tradingConnected ? 'Trading Ready' : 'Not Linked'}
+                </Badge>
+              </div>
+              <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
+                <span className="text-slate-400">Operator 2FA</span>
+                <Badge variant={twoFactorStatus?.enabled ? 'success' : 'warning'}>
+                  {twoFactorStatus?.enabled ? 'Enabled' : 'Disabled'}
+                </Badge>
+              </div>
+              <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
+                <span className="text-slate-400">Daily Loss Cap</span>
+                <span className="font-mono text-emerald-300">{maxDailyLossPct}%</span>
+              </div>
+              <div className="flex items-center justify-between pb-1">
+                <span className="text-slate-400">Max Positions</span>
+                <span className="font-mono text-sky-300">{maxPositions}</span>
+              </div>
+              <div className="pt-1 flex flex-col gap-2">
+                <Link to="/live-trading">
+                  <Button variant="outline" size="sm" className="w-full justify-between text-xs">
+                    Open Live Trading Desk
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </Link>
+                <Link to="/profile">
+                  <Button variant="outline" size="sm" className="w-full justify-between text-xs">
+                    Profile &amp; Devices
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
     </div>
   );
 }

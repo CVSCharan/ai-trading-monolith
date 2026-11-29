@@ -23,9 +23,21 @@ export function CommandPalette({
 
   const q = query.trim().toLowerCase();
   const items = NAV_GROUPS.flatMap((g) =>
-    g.items
-      .filter((item) => (!isDemo || item.demoAllowed) && (!q || item.label.toLowerCase().includes(q) || g.title.toLowerCase().includes(q)))
-      .map((item) => ({ ...item, group: g.title })),
+    g.items.flatMap((item) => {
+      if (isDemo && !item.demoAllowed) return [];
+      const matchesParent = !q || item.label.toLowerCase().includes(q) || g.title.toLowerCase().includes(q);
+      const base = matchesParent ? [{ ...item, group: g.title }] : [];
+      const childItems = (item.children ?? [])
+        .filter((sub) => !q || sub.label.toLowerCase().includes(q) || item.label.toLowerCase().includes(q))
+        .map((sub) => ({
+          to: sub.to,
+          label: `${item.label} / ${sub.label}`,
+          icon: item.icon,
+          demoAllowed: item.demoAllowed,
+          group: g.title,
+        }));
+      return [...base, ...childItems];
+    }),
   );
 
   return (
