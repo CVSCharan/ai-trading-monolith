@@ -20,14 +20,14 @@ export class UpstoxMarketDataFeed {
   constructor(
     logger: pino.Logger,
     private readonly onTick?: (tick: UpstoxFeedTick) => void,
-    private readonly analyticsToken = process.env['UPSTOX_ANALYTICS_TOKEN'],
+    private readonly analyticsToken = process.env['UPSTOX_ANALYTICS_TOKEN'] || process.env['UPSTOX_ACCESS_TOKEN'],
   ) {
     this.logger = logger.child({ component: 'UpstoxMarketDataFeed' });
   }
 
   async connect(instrumentKeys: string[] = ['NSE_INDEX|Nifty 50', 'NSE_INDEX|Nifty Bank']): Promise<void> {
     if (!this.analyticsToken) {
-      this.logger.info('UPSTOX_ANALYTICS_TOKEN not set; skipping Upstox WS connect');
+      this.logger.info('UPSTOX_ANALYTICS_TOKEN / UPSTOX_ACCESS_TOKEN not set; skipping Upstox WS connect');
       return;
     }
 
@@ -39,6 +39,13 @@ export class UpstoxMarketDataFeed {
           Authorization: `Bearer ${this.analyticsToken}`,
         },
       });
+
+      if (authRes.status === 401) {
+        this.logger.warn(
+          'Upstox WS authorize returned 401 (token expired or invalid) — refresh UPSTOX_ACCESS_TOKEN or reconnect Upstox in Settings; continuing without Upstox live feed',
+        );
+        return;
+      }
 
       if (!authRes.ok) {
         throw new Error(`Upstox WS authorize failed (${authRes.status})`);
