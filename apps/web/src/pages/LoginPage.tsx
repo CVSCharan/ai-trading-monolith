@@ -2,8 +2,12 @@
 // LoginPage — AI Trader branded sign-in
 // ============================================
 
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+
+const QuantFieldCanvas = lazy(() =>
+  import('../components/three/QuantFieldCanvas').then((m) => ({ default: m.QuantFieldCanvas }))
+);
 import { Eye, EyeOff, Loader2, TrendingUp, LogIn } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { fetchJson } from '../lib/api';
@@ -49,9 +53,12 @@ export function LoginPage() {
 
   return (
     <div className="h-full overflow-y-auto thin-scrollbar bg-slate-950 relative">
-      {/* Subtle quant dot-matrix & emerald/sky ambient glow */}
+      {/* Subtle quant dot-matrix & interactive Three.js 3D volatility surface */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
         <div className="absolute inset-0 bg-[radial-gradient(rgba(30,41,59,0.55)_1px,transparent_1px)] [background-size:24px_24px]" />
+        <Suspense fallback={null}>
+          <QuantFieldCanvas interactive />
+        </Suspense>
         <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[480px] w-[480px] rounded-full bg-gradient-to-tr from-emerald-500/10 via-sky-500/10 to-cyan-500/5 blur-3xl" />
       </div>
 
