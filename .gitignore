@@ -61,3 +61,5 @@ coverage/
 data/
 .venv/
 services/kronos-api/.venv/
+__pycache__/
+*.pyc

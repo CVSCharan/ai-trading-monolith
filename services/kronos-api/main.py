@@ -55,16 +55,16 @@ def health():
 
 @app.post("/predict")
 def predict(req: PredictRequest):
-    df = pd.DataFrame([c.model_dump() for c in req.candles])
-    last_close = float(df["close"].iloc[-1])
+    last_close = float(req.candles[-1].close)
 
     if predictor is not None:
+        df = pd.DataFrame([c.model_dump() for c in req.candles])
         # Monte Carlo sampling with KronosPredictor
         forecast_df = predictor.predict(
             df=df[["open", "high", "low", "close", "volume"]],
             pred_len=req.horizon,
         )
-        closes = forecast_df["close"].to_numpy(dtype=float)
+        closes = np.asarray(forecast_df["close"], dtype=float)
         p50 = float(closes[-1])
         std_est = float(np.std(closes)) if len(closes) > 1 else last_close * 0.005
         p10 = p50 - 1.28 * std_est
@@ -72,10 +72,11 @@ def predict(req: PredictRequest):
         engine = f"kronos:{MODEL_ID}"
     else:
         # Volatility-calibrated drift fallback when kronos weights are not yet downloaded
-        returns = df["close"].pct_change().dropna()
-        vol = float(returns.std()) if len(returns) > 5 else 0.003
-        drift = float(returns.tail(16).mean()) if len(returns) > 16 else 0.0
-        horizon_vol = vol * np.sqrt(req.horizon)
+        close_arr = np.asarray([c.close for c in req.candles], dtype=float)
+        returns = np.diff(close_arr) / np.where(close_arr[:-1] > 0, close_arr[:-1], 1.0)
+        vol = float(np.std(returns)) if len(returns) > 5 else 0.003
+        drift = float(np.mean(returns[-16:])) if len(returns) > 16 else 0.0
+        horizon_vol = vol * float(np.sqrt(req.horizon))
         p50 = last_close * (1.0 + drift * req.horizon)
         p10 = last_close * (1.0 + drift * req.horizon - 1.28 * horizon_vol)
         p90 = last_close * (1.0 + drift * req.horizon + 1.28 * horizon_vol)
