@@ -33,7 +33,6 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [isPasskeyLoading, setIsPasskeyLoading] = useState(false);
   const [showEnrollPrompt, setShowEnrollPrompt] = useState(false);
   const [enrollingPasskey, setEnrollingPasskey] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -113,23 +112,6 @@ export function LoginPage() {
       setError(err instanceof Error ? err.message : 'Login failed');
     } finally {
       setIsLoading(false);
-    }
-  }
-
-  async function handlePasskeySignIn() {
-    setError(null);
-    setIsPasskeyLoading(true);
-    try {
-      await authenticateWithPasskey();
-      await refetch();
-      navigate('/', { replace: true });
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Passkey sign-in failed';
-      if (!/cancel|abort|notallowed/i.test(msg)) {
-        setError(msg);
-      }
-    } finally {
-      setIsPasskeyLoading(false);
     }
   }
 
@@ -256,6 +238,7 @@ export function LoginPage() {
                   id="email"
                   type="email"
                   autoComplete="username webauthn"
+                  autoFocus
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -299,29 +282,17 @@ export function LoginPage() {
               <Button
                 type="submit"
                 variant="primary"
-                disabled={isLoading || isPasskeyLoading}
+                disabled={isLoading}
                 className="w-full flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold"
               >
                 {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
                 {isLoading ? 'Authenticating…' : 'Sign In'}
               </Button>
 
-              {caps.supported && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={isLoading || isPasskeyLoading}
-                  onClick={() => void handlePasskeySignIn()}
-                  className="w-full flex items-center justify-center gap-2 border-sky-500/35 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20 hover:border-sky-400/55 font-medium"
-                >
-                  {isPasskeyLoading ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Fingerprint className="h-4 w-4" />
-                  )}
-                  {isPasskeyLoading ? 'Verifying…' : `Sign in with ${caps.methodLabel}`}
-                </Button>
-              )}
+              {/* Passkey / biometric autofill surfaces automatically via Conditional UI
+                  (autocomplete="username webauthn" on the email input above).
+                  No explicit button needed — OS shows Face ID / Touch ID inline in the
+                  browser's own autofill dropdown, matching Google / Apple / Upstox UX. */}
             </form>
 
             {/* Demo shortcut */}
