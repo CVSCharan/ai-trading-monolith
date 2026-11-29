@@ -56,3 +56,6 @@ coverage/
 # IDE specific
 *.vscode/
 *.idea/
+
+# Historical market datasets (Kaggle / Upstox backfill CSVs)
+data/

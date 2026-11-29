@@ -31,10 +31,14 @@ To handle **real cash safely**:
 
 ## 3. Five-Stage Pipeline (Raw NSE Data → Real Cash)
 
-### Stage 1: Multi-Instrument Indian NSE Data Lake *(Anti-Overfitting)*
-Fine-tuning a 25M+ parameter Transformer on only `NIFTY` (~12k `15m` bars/year) causes severe overfitting.
-- **Data Source:** Upstox Historical Candles API (minute-level history available from **January 2022** onward; paginated in **1-month chunks** per API request; expired F&O contracts require **Upstox Plus**).
-- **Universe:** `NIFTY 50`, `BANKNIFTY`, `FINNIFTY`, `INDIA VIX`, plus **150–200 liquid NSE F&O equities** (`5m`, `15m`, `1d` IST-aligned OHLCV).
+### Stage 1: Multi-Tier Indian NSE/BSE Data Lake *(F&O + Penny Stocks + New IPOs)*
+Fine-tuning a 25M+ parameter Transformer on only `NIFTY` (~12k `15m` bars/year) causes severe overfitting. At the same time, different Indian market segments require tailored models and execution rules:
+
+- **Data Source:** Upstox Historical Candles API (minute-level history available from **January 2022** onward; paginated in **1-month chunks** per API request; expired F&O contracts require **Upstox Plus**) + full NSE/BSE Instrument Master (`NSE.json.gz` / `BSE.json.gz`).
+- **3-Tier Market Universe (`scripts/backfill-nse-candles.ts`):**
+  1. **Tier 1 — Index & Top F&O (`NIFTY`, `BANKNIFTY`, `FINNIFTY`, `INDIA VIX`, Top 150–200 F&O):** Full `Kronos` + `LightGBM` + `EMA 9/21` (`5m`/`15m` IST-aligned OHLCV).
+  2. **Tier 2 — Smallcaps & Penny Stocks (`NSE_EQ` / `BSE_EQ`, e.g., `₹5–₹150`):** Traded strictly via **`CNC` (Equity Delivery)** to avoid `MIS`/T2T shorting bans, gated by a **liquidity & turnover floor** (`>= ₹1 Cr` daily turnover, `< 1%` spread) and `0.5%–1%` max capital cap to guard against lower-circuit traps.
+  3. **Tier 3 — Newly Listed IPOs & Day-1 Movers:** Auto-detected from daily Upstox NSE/BSE Instrument Master additions. Because new IPOs lack 512-bar history for `Kronos`, they are traded via **`ORB_BREAKOUT` + `VWAP_PULLBACK` + Volume Surge (`> 3×` avg) + Market Pulse News** (`CNC`).
 - **Strict Chronological Split (Zero Look-Ahead Leakage):**
   - **Train:** `2022-01` $\rightarrow$ `2025-03`
   - **Validation:** `2025-04` $\rightarrow$ `2025-12`
