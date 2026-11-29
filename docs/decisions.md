@@ -1,7 +1,7 @@
 # Architectural Decision Records (ADRs)
 
 > **Status:** Authoritative  
-> **Last Updated:** 2026-11-28
+> **Last Updated:** 2026-11-29
 
 ---
 
@@ -41,3 +41,11 @@
 ## ADR-008 · Transactional Order State Persistence & Bad-Tick Sanitization
 - **Decision:** Wrap all PostgreSQL live order (`liveFills`) and position (`livePositions`) writes inside atomic transactions (`db.transaction()`), and enforce bad-tick filtering in `LiveBarAggregator` (reject non-finite, negative, and >60% single-tick flash spikes).
 - **Rationale:** Prevents partial database state during crashes or socket disconnects, and protects EMA indicator calculations from anomalous broker feed glitches.
+
+## ADR-009 · Multi-Asset & Multi-Horizon Execution (`OPT`, `FUT`, `EQ` · `MIS`, `NRML`, `CNC`)
+- **Decision:** Keep intraday `MIS` + mandatory `15:00 IST` square-off as the fail-closed default across strategies, while supporting `FUTURES` (`resolveFuturesInstrument`) and positional/delivery horizons (`NRML`, `CNC`) where `15:00 IST` square-off is bypassed intentionally.
+- **Rationale:** Allows traders to run intraday option strategies, front-month futures, or multi-day swing/delivery systems on the same deterministic risk engine without breaking intraday safety defaults.
+
+## ADR-010 · Isolated Python AI Sidecar (`Kronos` + NSE Meta-Model)
+- **Decision:** Run ML/DL forecasting (`CVSCharan/Kronos` + `LightGBM` regime/confidence model) strictly as an external, fail-open Python FastAPI sidecar (`KRONOS_API_URL`) rather than inside the Bun runtime or synchronous order path.
+- **Rationale:** Keeps `ai-trading-monolith` lean (zero PyTorch bloat in API/Engine Dockerfiles), ensures AI timeouts never block stop-losses or `15:00 IST` square-offs, and enforces deterministic risk guardrails on all real-cash trades.

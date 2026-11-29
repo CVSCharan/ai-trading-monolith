@@ -1,8 +1,8 @@
 # Final Project Audit Verdict & Roadmap (`ai-trading-monolith`)
 
 > **Date:** 2026-11-29  
-> **Baseline:** `main` (`cf2c470`+)  
-> **Verification:** `bun run lint` (5/5 packages, 0 errors) · `bun run typecheck` (7/7 tasks) · `bun test` (119 pass, 0 fail, 634 assertions across 32 files, UTC & `America/New_York` verified) · `bun run build` (5/5 packages)
+> **Baseline:** `main` (`6848236`+)  
+> **Verification:** `bun run lint` (5/5 packages, 0 errors) · `bun run typecheck` (7/7 tasks) · `bun test` (122 pass, 0 fail, 649 assertions across 33 files, UTC & `America/New_York` verified) · `bun run build` (5/5 packages)
 
 ---
 
@@ -16,7 +16,7 @@ The platform adheres to institutional fintech engineering and SEBI/NSE Circular 
 
 | Domain | Rating | Verified State |
 |---|---|---|
-| **Core Quant & Backtest (`packages/strategy-core`)** | 🟢 **Strong** | Zero-dep `EMA_9_21`, `ORB_BREAKOUT`, `VWAP_PULLBACK`, `RSI_MEAN_REVERSION`; `INDEX_OPTIONS` & `EQUITY_CASH`; IST-aligned resampling; STT/stamp/slippage cost model; `NIFTY` & `BANKNIFTY` strike resolution (`GAP-23`); ATR/volatility position sizer (`GAP-16`) & walk-forward OOS validator (`GAP-17`) implemented & tested. |
+| **Core Quant & Backtest (`packages/strategy-core`)** | 🟢 **Strong** | Zero-dep `EMA_9_21`, `ORB_BREAKOUT`, `VWAP_PULLBACK`, `RSI_MEAN_REVERSION`; `INDEX_OPTIONS`, `FUTURES` (`resolveFuturesInstrument`) & `EQUITY_CASH`; `MIS` (15:00 square-off) & positional `NRML`/`CNC`; IST-aligned resampling; STT/stamp/slippage cost model; `NIFTY` & `BANKNIFTY` strike resolution (`GAP-23`); ATR/volatility position sizer (`GAP-16`) & walk-forward OOS validator (`GAP-17`) implemented & tested. |
 | **Time & Market Clocks (`packages/shared`)** | 🟢 **Strong** | Host-timezone-independent `UTC+05:30` arithmetic (`GAP-24`) and 7-segment NSE/BSE/MCX session clocks. |
 | **Security & Compliance (`apps/api`)** | 🟢 **Strong** | Better Auth sessions, RBAC (`SUPER_ADMIN` / `DEMO`), Operator TOTP 2FA, AES-256-GCM broker credentials (`groww_credentials` & `upstox_credentials`), append-only `audit_logs` DB trigger (`GAP-02`), authenticated & user-scoped WebSockets (`GAP-25`), Upstash Redis sliding-window rate limiting + in-memory fallback (`GAP-01`, `GAP-15`), OWASP security headers, zero raw SQL interpolation. |
 | **Trading Engine (`apps/engine`)** | 🟢 **Strong** | `ENABLE_LIVE_TRADING=false` safe default, 7 live gates, protected limit orders + kill switch, per-trade option premium SL (`GAP-05`), `15:30 IST` bar flush & bad-tick anomaly filter (`GAP-20`, `GAP-26`), `GrowwClient` refresh mutex (`GAP-27`), real-time `AlertEvaluatorService` (`ALERTS-001`), Postgres `NOTIFY trading_events` bridge, `engine_health` & `engine_state` publishing (`GAP-12`, `GAP-13`). |

@@ -45,6 +45,7 @@
 | `docs/gaps.md` | Authoritative gaps register (`GAP-01`–`GAP-33`) |
 | `docs/audit-verdict.md` | Authoritative final audit scorecard & status |
 | `docs/trader-platform-roadmap.md` | Authoritative trader ecosystem roadmap |
+| `docs/kronos-ai-pipeline.md` | Authoritative Kronos AI + NSE ML real-cash pipeline spec |
 
 ### Git Workflow
 - Single repo, conventional commits

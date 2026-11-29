@@ -35,11 +35,12 @@ ai-trading-monolith/
 - [Trader Platform Roadmap](docs/trader-platform-roadmap.md) — Complete trader ecosystem architecture & specs
 - [n8n & Remaining Phases Plan](docs/n8n-and-next-phases-plan.md) — n8n boundary decision & Phase 1/2 specs
 - [Final Audit Verdict](docs/audit-verdict.md) — Subsystem scorecard, remaining gaps & recommended enhancements
+- [Kronos AI + NSE ML Pipeline](docs/kronos-ai-pipeline.md) — Free GPU (Kaggle `T4 × 2`) fine-tuning, NSE LightGBM meta-model & real-cash rollout gates
 
 ## Quick Start
 
 ### Prerequisites
-- [Bun](https://bun.sh) >= 1.1.0
+- [Bun](https://bun.sh) >= 1.3.0
 - PostgreSQL (Neon serverless or local Postgres)
 - Groww API credentials (with TOTP) and/or Upstox API credentials (`UPSTOX_ANALYTICS_TOKEN` / `UPSTOX_ACCESS_TOKEN`)
 
