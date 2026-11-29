@@ -64,7 +64,7 @@ export class MarketDataService {
     const keys = new Set<string>(['NSE_INDEX|Nifty 50', 'NSE_INDEX|Nifty Bank']);
 
     try {
-      const dbAny = this.db as { select?: Function } | null;
+      const dbAny = this.db as { select?: (...args: unknown[]) => unknown } | null;
       if (dbAny && typeof dbAny.select === 'function') {
         const pinned = (await (this.db as any)
           .select({ instrumentKey: watchlists.instrumentKey })

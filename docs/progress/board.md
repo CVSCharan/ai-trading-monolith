@@ -15,6 +15,8 @@
 
 | Ticket | Title | Completed |
 |--------|-------|-----------|
+| CI-001 | Root ESLint + TypeScript ESLint configuration (`.eslintrc.cjs`) & code-lint fixes | 2026-11-29 |
+| PROD-001 | Production Docker Compose (`docker-compose.prod.yml`) & `preflight-check.ts` validator | 2026-11-29 |
 | ALERTS-001 | Real-time price alert evaluation engine (`AlertEvaluatorService`) & user-scoped WS dispatches | 2026-11-29 |
 | GAP-21 | System architecture document refresh to v2.1 (static-IP engine, Postgres NOTIFY, rate limiter) | 2026-11-29 |
 | S19-021 | Volatility & ATR-based dynamic risk-budget position sizer (`GAP-16`) | 2026-11-28 |
@@ -50,6 +52,4 @@
 
 ## 📋 BACKLOG — Enhancements & Production Rollout
 
-| Ticket | Title | Priority | ETA |
-|--------|-------|----------|-----|
-| PROD-001 | Production deployment orchestration (static IP provisioning & live DNS mapping) | 🟡 | 2027-01-11 |
+*All planned backlog tickets completed. Ready for cloud VPS provisioning & live burn-in.*

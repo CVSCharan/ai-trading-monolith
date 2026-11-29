@@ -224,7 +224,7 @@ export function calculateMargin(
 
   switch (mode) {
     case 'DEEP_ITM_BUY':
-    case 'ATM_BUY':
+    case 'ATM_BUY': {
       // Long options: Premium + SPAN (small)
       const premiumValue = premium * quantity;
       const span = premiumValue * 0.1; // Approximate
@@ -233,8 +233,9 @@ export function calculateMargin(
         exposure: 0,
         total: premiumValue + span
       };
+    }
 
-    case 'ATM_SELL':
+    case 'ATM_SELL': {
       // Short options: SPAN + Exposure (large)
       // Approximate: 15-20% of contract value
       const contractValue = spotPrice * quantity;
@@ -245,6 +246,7 @@ export function calculateMargin(
         exposure,
         total: spanSell + exposure
       };
+    }
 
     default:
       return { span: 0, exposure: 0, total: 0 };

@@ -245,7 +245,7 @@ export class LiveTradingEngine {
       return { executed: false, reason: 'A valid live option premium is required' };
     }
 
-    const isEntry = !Boolean(signal.metadata?.['isExit']);
+    const isEntry = !signal.metadata?.['isExit'];
     const isReversal = Boolean(signal.isReversal);
 
     if (signal.metadata?.['canTrade'] === false || (isEntry && !signal.entryWindowValid)) {

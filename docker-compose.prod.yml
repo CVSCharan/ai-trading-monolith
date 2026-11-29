@@ -1,0 +1,44 @@
+# Production Docker Compose — AI Trader Monolith (PROD-001)
+# Note: `engine` must run on a dedicated static-IP host whitelisted with Groww / Upstox (SEBI INSP77559).
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: ai-trader-api
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  engine:
+    build:
+      context: .
+      dockerfile: apps/engine/Dockerfile
+    container_name: ai-trader-engine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3001"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      ENGINE_PORT: "3001"
+      ENABLE_LIVE_TRADING: ${ENABLE_LIVE_TRADING:-false}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

@@ -62,7 +62,6 @@ export function generateSignals(
   // 3. Generate signals with proper exit/entry logic
   const signals: Signal[] = [];
   let currentPosition: TradeSide | null = null;
-  let lastSignalBarIndex = -1;
 
   for (let i = 0; i < crossovers.length; i++) {
     const crossover = crossovers[i];
