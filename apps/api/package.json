@@ -19,21 +19,22 @@
     "db:reset": "bun --env-file=../../.env run src/db/reset.ts"
   },
   "dependencies": {
-    "elysia": "^1.1.0",
-    "@elysiajs/swagger": "^1.1.0",
     "@elysiajs/cors": "^1.1.0",
     "@elysiajs/jwt": "^1.1.0",
+    "@elysiajs/swagger": "^1.1.0",
+    "@groww-trading/shared": "workspace:*",
+    "@groww-trading/strategy-core": "workspace:*",
+    "@simplewebauthn/server": "^14.1.0",
     "better-auth": "^1.0.0",
-    "drizzle-orm": "^0.33.0",
-    "postgres": "^3.4.0",
-    "zod": "^3.23.0",
-    "otplib": "^12.0.1",
-    "ws": "^8.18.0",
     "date-fns": "^3.6.0",
+    "drizzle-orm": "^0.33.0",
+    "elysia": "^1.1.0",
+    "otplib": "^12.0.1",
     "pino": "^9.0.0",
     "pino-pretty": "^11.0.0",
-    "@groww-trading/shared": "workspace:*",
-    "@groww-trading/strategy-core": "workspace:*"
+    "postgres": "^3.4.0",
+    "ws": "^8.18.0",
+    "zod": "^3.23.0"
   },
   "devDependencies": {
     "typescript": "^5.5.0",

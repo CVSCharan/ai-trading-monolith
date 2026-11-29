@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Activity, ArrowRight, CheckCircle2, ChevronDown, KeyRound, RefreshCw, ShieldAlert, ShieldCheck, Smartphone } from 'lucide-react';
+import { Activity, ArrowRight, CheckCircle2, ChevronDown, Fingerprint, KeyRound, RefreshCw, ShieldAlert, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
@@ -9,6 +9,7 @@ import { Input } from '../components/ui/input';
 import { QueryErrorState } from '../components/ui/query-feedback';
 import { toast } from '../components/ui/use-toast';
 import { fetchJson } from '../lib/api';
+import { getPasskeyCapabilities, registerDevicePasskey, type PasskeyCapabilities, type PasskeyItem } from '../lib/passkey';
 import { PageFrame } from '../components/layout/PageFrame';
 import { cn } from '../lib/utils';
 
@@ -71,6 +72,52 @@ export function SettingsPage() {
   const [twoFactorVerifyCode, setTwoFactorVerifyCode] = useState('');
   const [twoFactorDisableCode, setTwoFactorDisableCode] = useState('');
   const [showDisable2FA, setShowDisable2FA] = useState(false);
+  const [passkeyName, setPasskeyName] = useState('');
+  const [passkeyCaps, setPasskeyCaps] = useState<PasskeyCapabilities>({
+    supported: false,
+    platformAvailable: false,
+    conditionalGet: false,
+    isMobile: false,
+    methodLabel: 'Passkey',
+  });
+
+  useEffect(() => {
+    void getPasskeyCapabilities().then(setPasskeyCaps);
+  }, []);
+
+  const { data: passkeysRes, refetch: refetchPasskeys } = useQuery<{ items: PasskeyItem[] }>({
+    queryKey: ['passkey-list'],
+    queryFn: () => fetchJson('/api/auth/passkey/list', { credentials: 'include' }),
+    retry: false,
+  });
+
+  const addPasskeyMutation = useMutation({
+    mutationFn: () =>
+      registerDevicePasskey({
+        mode: passkeyCaps.isMobile ? 'platform' : 'auto',
+        name: passkeyName.trim() || undefined,
+      }),
+    onSuccess: (res) => {
+      setPasskeyName('');
+      toast({
+        title: `${passkeyCaps.methodLabel} registered`,
+        description: `${res.name} is ready for passwordless sign-in.`,
+        variant: 'success',
+      });
+      void refetchPasskeys();
+    },
+    onError: (e: Error) => setStatusMsg(e.message),
+  });
+
+  const deletePasskeyMutation = useMutation({
+    mutationFn: (id: string) =>
+      fetchJson(`/api/auth/passkey/${id}`, { method: 'DELETE', credentials: 'include' }),
+    onSuccess: () => {
+      toast({ title: 'Passkey removed', variant: 'default' });
+      void refetchPasskeys();
+    },
+    onError: (e: Error) => setStatusMsg(e.message),
+  });
 
   const { data: twoFactorStatus, refetch: refetch2FA } = useQuery<TwoFactorStatusResponse>({
     queryKey: ['2fa-status'],
@@ -442,6 +489,83 @@ export function SettingsPage() {
             )}
           </CardContent>
         </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader className="flex-row items-start justify-between space-y-0">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Fingerprint className="h-4 w-4 text-emerald-400" />
+                Passkeys &amp; Biometric Devices ({passkeyCaps.methodLabel})
+              </CardTitle>
+              <CardDescription>
+                {passkeyCaps.isMobile
+                  ? 'Mobile device detected — uses platform Face ID / Touch ID / Biometrics'
+                  : 'Desktop detected — supports Touch ID / Windows Hello, phone QR, or hardware security keys'}
+              </CardDescription>
+            </div>
+            <Badge variant={(passkeysRes?.items.length ?? 0) > 0 ? 'success' : 'default'}>
+              {passkeysRes?.items.length ?? 0} Registered
+            </Badge>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Input
+                placeholder={`Device label (optional, e.g. ${passkeyCaps.isMobile ? 'My iPhone' : 'MacBook Pro'})`}
+                value={passkeyName}
+                onChange={(e) => setPasskeyName(e.target.value)}
+                className="sm:max-w-xs"
+              />
+              <Button
+                variant="primary"
+                disabled={!passkeyCaps.supported || addPasskeyMutation.isPending}
+                onClick={() => addPasskeyMutation.mutate()}
+                className="gap-2"
+              >
+                <Fingerprint className="h-4 w-4" />
+                {addPasskeyMutation.isPending ? 'Waiting for device…' : `Add ${passkeyCaps.methodLabel}`}
+              </Button>
+            </div>
+
+            {!passkeyCaps.supported && (
+              <p className="text-xs text-amber-300">
+                WebAuthn passkeys require a modern browser on HTTPS (or localhost).
+              </p>
+            )}
+
+            {(passkeysRes?.items.length ?? 0) > 0 ? (
+              <div className="divide-y divide-slate-800/80 rounded-xl border border-slate-800/80 bg-slate-950/50">
+                {passkeysRes?.items.map((pk) => (
+                  <div key={pk.id} className="flex items-center justify-between gap-3 px-4 py-3 text-xs">
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-white truncate">{pk.name || 'Passkey Device'}</span>
+                        {pk.backedUp && <Badge variant="info">Cloud Synced</Badge>}
+                        {pk.deviceType && <Badge variant="default">{pk.deviceType}</Badge>}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        Added {new Date(pk.createdAt).toLocaleDateString()}
+                      </div>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={deletePasskeyMutation.isPending}
+                      onClick={() => deletePasskeyMutation.mutate(pk.id)}
+                      className="text-rose-300 hover:text-rose-200 border-rose-500/30 hover:bg-rose-500/10"
+                      aria-label={`Remove ${pk.name || 'passkey'}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-400">
+                No passkeys registered yet. Add one above for passwordless {passkeyCaps.methodLabel} sign-in.
+              </p>
+            )}
+          </CardContent>
+        </Card>
           </div>
         )}
 
@@ -749,6 +873,12 @@ export function SettingsPage() {
                 <span className="text-slate-400">Operator 2FA</span>
                 <Badge variant={twoFactorStatus?.enabled ? 'success' : 'warning'}>
                   {twoFactorStatus?.enabled ? 'Enabled' : 'Disabled'}
+                </Badge>
+              </div>
+              <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
+                <span className="text-slate-400">Passkeys</span>
+                <Badge variant={(passkeysRes?.items.length ?? 0) > 0 ? 'success' : 'default'}>
+                  {passkeysRes?.items.length ?? 0} Active
                 </Badge>
               </div>
               <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">

@@ -28,6 +28,7 @@ import { instrumentRoutes } from './routes/instruments';
 import { engineRoutes } from './routes/engine';
 import { auditRoutes } from './routes/audit';
 import { authExtraRoutes } from './routes/auth-extra';
+import { passkeyRoutes } from './routes/passkey';
 import { upstoxRoutes } from './routes/upstox';
 import { newsRoutes } from './routes/news';
 import { academyRoutes } from './routes/academy';
@@ -82,6 +83,7 @@ const app = new Elysia()
   .use(engineRoutes)
   .use(auditRoutes)
   .use(authExtraRoutes)
+  .use(passkeyRoutes)
   .use(newsRoutes)
   .use(academyRoutes)
   .use(journalRoutes)

@@ -2,18 +2,28 @@
 // LoginPage — AI Trader branded sign-in
 // ============================================
 
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 
 const QuantFieldCanvas = lazy(() =>
   import('../components/three/QuantFieldCanvas').then((m) => ({ default: m.QuantFieldCanvas }))
 );
-import { Eye, EyeOff, Loader2, TrendingUp, LogIn } from 'lucide-react';
+import { Eye, EyeOff, Fingerprint, Loader2, LogIn, ShieldCheck, TrendingUp } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { fetchJson } from '../lib/api';
+import {
+  authenticateWithPasskey,
+  getPasskeyCapabilities,
+  registerDevicePasskey,
+  type PasskeyCapabilities,
+  type PasskeyItem,
+} from '../lib/passkey';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
+import { toast } from '../components/ui/use-toast';
+
+const PROMPT_DISMISSED_KEY = 'aitrader.passkey_prompt_dismissed';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -23,7 +33,47 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isPasskeyLoading, setIsPasskeyLoading] = useState(false);
+  const [showEnrollPrompt, setShowEnrollPrompt] = useState(false);
+  const [enrollingPasskey, setEnrollingPasskey] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [caps, setCaps] = useState<PasskeyCapabilities>({
+    supported: false,
+    platformAvailable: false,
+    conditionalGet: false,
+    isMobile: false,
+    methodLabel: 'Passkey',
+  });
+
+  useEffect(() => {
+    let active = true;
+    const abortController = new AbortController();
+
+    void getPasskeyCapabilities().then((detected) => {
+      if (!active) return;
+      setCaps(detected);
+
+      if (detected.conditionalGet && !showEnrollPrompt) {
+        void authenticateWithPasskey({
+          mediation: 'conditional',
+          signal: abortController.signal,
+        })
+          .then(async () => {
+            if (!active) return;
+            await refetch();
+            navigate('/', { replace: true });
+          })
+          .catch(() => {
+            // Conditional UI abort or user dismissal is expected
+          });
+      }
+    });
+
+    return () => {
+      active = false;
+      abortController.abort();
+    };
+  }, [navigate, refetch, showEnrollPrompt]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -36,6 +86,27 @@ export function LoginPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       });
+
+      // Check if eligible for post-login biometric / passkey enrollment prompt (like Upstox/broker apps)
+      if (caps.platformAvailable && localStorage.getItem(PROMPT_DISMISSED_KEY) !== '1') {
+        try {
+          const sessionRes = await fetchJson<{ user?: { role?: string } }>('/api/auth/session', {
+            credentials: 'include',
+          });
+          if (sessionRes.user?.role !== 'DEMO') {
+            const listRes = await fetchJson<{ items: PasskeyItem[] }>('/api/auth/passkey/list', {
+              credentials: 'include',
+            });
+            if ((listRes.items?.length ?? 0) === 0) {
+              setShowEnrollPrompt(true);
+              return;
+            }
+          }
+        } catch {
+          // Non-blocking: proceed straight to terminal
+        }
+      }
+
       await refetch();
       navigate('/', { replace: true });
     } catch (err: unknown) {
@@ -43,6 +114,48 @@ export function LoginPage() {
     } finally {
       setIsLoading(false);
     }
+  }
+
+  async function handlePasskeySignIn() {
+    setError(null);
+    setIsPasskeyLoading(true);
+    try {
+      await authenticateWithPasskey();
+      await refetch();
+      navigate('/', { replace: true });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Passkey sign-in failed';
+      if (!/cancel|abort|notallowed/i.test(msg)) {
+        setError(msg);
+      }
+    } finally {
+      setIsPasskeyLoading(false);
+    }
+  }
+
+  async function handleEnrollPasskey() {
+    setError(null);
+    setEnrollingPasskey(true);
+    try {
+      const res = await registerDevicePasskey({ mode: 'platform' });
+      toast({
+        title: `${caps.methodLabel} enabled`,
+        description: `${res.name} registered for instant sign-in.`,
+        variant: 'success',
+      });
+      await refetch();
+      navigate('/', { replace: true });
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Passkey setup failed');
+    } finally {
+      setEnrollingPasskey(false);
+    }
+  }
+
+  async function handleSkipEnroll() {
+    localStorage.setItem(PROMPT_DISMISSED_KEY, '1');
+    await refetch();
+    navigate('/', { replace: true });
   }
 
   function fillDemo() {
@@ -96,13 +209,53 @@ export function LoginPage() {
               </div>
             )}
 
+            {showEnrollPrompt ? (
+              <div className="space-y-4">
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-center space-y-2">
+                  <div className="mx-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-300">
+                    <Fingerprint className="h-6 w-6" />
+                  </div>
+                  <h3 className="text-sm font-semibold text-white">Enable {caps.methodLabel}?</h3>
+                  <p className="text-xs text-slate-300">
+                    Sign in faster next time on this {caps.isMobile ? 'mobile device' : 'computer'} using{' '}
+                    {caps.methodLabel} instead of typing your password.
+                  </p>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={enrollingPasskey}
+                  onClick={() => void handleEnrollPasskey()}
+                  className="w-full flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold"
+                >
+                  {enrollingPasskey ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <ShieldCheck className="h-4 w-4" />
+                  )}
+                  {enrollingPasskey ? 'Registering Passkey…' : `Enable ${caps.methodLabel}`}
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={enrollingPasskey}
+                  onClick={() => void handleSkipEnroll()}
+                  className="w-full text-slate-300"
+                >
+                  Maybe Later (Continue to Terminal)
+                </Button>
+              </div>
+            ) : (
+              <>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="email">Email</Label>
                 <Input
                   id="email"
                   type="email"
-                  autoComplete="email"
+                  autoComplete="username webauthn"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -146,12 +299,29 @@ export function LoginPage() {
               <Button
                 type="submit"
                 variant="primary"
-                disabled={isLoading}
+                disabled={isLoading || isPasskeyLoading}
                 className="w-full flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold"
               >
                 {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
                 {isLoading ? 'Authenticating…' : 'Sign In'}
               </Button>
+
+              {caps.supported && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isLoading || isPasskeyLoading}
+                  onClick={() => void handlePasskeySignIn()}
+                  className="w-full flex items-center justify-center gap-2 border-sky-500/35 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20 hover:border-sky-400/55 font-medium"
+                >
+                  {isPasskeyLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Fingerprint className="h-4 w-4" />
+                  )}
+                  {isPasskeyLoading ? 'Verifying…' : `Sign in with ${caps.methodLabel}`}
+                </Button>
+              )}
             </form>
 
             {/* Demo shortcut */}
@@ -170,6 +340,8 @@ export function LoginPage() {
                 Read-only · Pre-seeded paper trades · Simulated execution
               </p>
             </div>
+              </>
+            )}
           </div>
 
           <div className="mt-5 flex items-center justify-between px-1 text-[10px] tracking-wider text-slate-500">
