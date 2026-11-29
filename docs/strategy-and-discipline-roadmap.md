@@ -55,3 +55,22 @@
 2. **`apps/api`**: `PATCH /api/user/risk-limits` Zod schema (`routes/user.ts`) persists all discipline guardrails in `users.risk_limits` and writes an `AUDIT_LOG` entry.
 3. **`apps/engine`**: `PaperTradingService.checkRiskLimits` & `LiveTradingService.checkRiskLimits` evaluate `evaluateDisciplineGuardrails(...)` before opening any new position.
 4. **`apps/web`**: `SettingsPage` → **Risk Guardrails** tab exposes inputs for `Daily Profit Target %`, `Trailing Profit Lock %`, `Max Trades / Day`, and `Loss Cooldown (mins)`.
+
+---
+
+## Phase 2 Technical Specification (Market Regime & 3-Stage Runner Capture)
+
+### 1. Bullish vs. Bearish vs. Chop Determination (`evaluateRuleSetup`)
+- **Trending Bullish (`CE` / Long):** `ADX(14) >= minAdx` (default `18`) + `Price > Session VWAP` + `9 EMA > 21 EMA` + `SuperTrend(10,3) === BULLISH` + `RSI(14) >= 55` (meeting `minConfluence`).
+- **Trending Bearish (`PE` / Short):** `ADX(14) >= minAdx` + `Price < Session VWAP` + `9 EMA < 21 EMA` + `SuperTrend(10,3) === BEARISH` + `RSI(14) <= 45` (meeting `minConfluence`).
+- **Chop / No-Trade (`CHOP_NO_TRADE`):** `ADX(14) < minAdx` or confluence below threshold → stay flat to avoid theta decay and whipsaws.
+
+### 2. Options System Risk Rules
+- **Asymmetric Expectancy:** Target minimum `1:2` to `1:3` Risk-Reward (`>= 1.5` minimum in Pre-Trade Risk Strip).
+- **Delta & Expiry Discipline:** Prefer ATM or 1-step ITM (`Delta ~0.50–0.65`) for directional momentum; avoid fresh long-option entries late on expiry day without ATR expansion.
+- **Portfolio Heat & Concentration:** Keep total open risk `<= 3%–5%` of capital and avoid stacking correlated single-direction index positions.
+
+### 3. 3-Stage Big-Move Capture (`evaluateRunnerExit`)
+1. **Stage 1 — Hard Protection (`0 → +1R`):** Initial ATR-based Stop Loss (`1.5× ATR`).
+2. **Stage 2 — De-Risk to Breakeven (`+1R` to `+1.5R`):** Move SL to breakeven at `+1.0R`; scale out `50%` at `+1.5R` to lock profit and remove emotional pressure.
+3. **Stage 3 — Structure Trail (`+1.5R → Big Move`):** Trail remaining `50%` runner on `21 EMA`, `SuperTrend(10,3)`, or `ATR Chandelier (2.5×)` until structure breaks or `15:00 IST` square-off.
