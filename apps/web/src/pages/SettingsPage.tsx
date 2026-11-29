@@ -48,6 +48,10 @@ export function SettingsPage() {
   const [maxPositions, setMaxPositions] = useState(3);
   const [perTradeRiskPct, setPerTradeRiskPct] = useState(1);
   const [shortOptionStopLossPct, setShortOptionStopLossPct] = useState(100);
+  const [dailyProfitTargetPct, setDailyProfitTargetPct] = useState<number>(2.5);
+  const [profitLockFloorPct, setProfitLockFloorPct] = useState<number>(1.2);
+  const [maxTradesPerDay, setMaxTradesPerDay] = useState<number>(6);
+  const [consecutiveLossCooldownMins, setConsecutiveLossCooldownMins] = useState<number>(30);
   const [twoFactorSetupData, setTwoFactorSetupData] = useState<{ secret: string; uri: string } | null>(null);
   const [twoFactorVerifyCode, setTwoFactorVerifyCode] = useState('');
   const [twoFactorDisableCode, setTwoFactorDisableCode] = useState('');
@@ -115,6 +119,10 @@ export function SettingsPage() {
             maxPositions?: number;
             perTradeRiskPct?: number;
             shortOptionStopLossPct?: number;
+            dailyProfitTargetPct?: number | null;
+            profitLockFloorPct?: number | null;
+            maxTradesPerDay?: number | null;
+            consecutiveLossCooldownMins?: number | null;
           };
         };
       }>('/api/user/profile', { credentials: 'include' });
@@ -124,6 +132,10 @@ export function SettingsPage() {
         if (rl.maxPositions !== undefined) setMaxPositions(rl.maxPositions);
         if (rl.perTradeRiskPct !== undefined) setPerTradeRiskPct(rl.perTradeRiskPct);
         if (rl.shortOptionStopLossPct !== undefined) setShortOptionStopLossPct(rl.shortOptionStopLossPct);
+        if (rl.dailyProfitTargetPct !== undefined && rl.dailyProfitTargetPct !== null) setDailyProfitTargetPct(rl.dailyProfitTargetPct);
+        if (rl.profitLockFloorPct !== undefined && rl.profitLockFloorPct !== null) setProfitLockFloorPct(rl.profitLockFloorPct);
+        if (rl.maxTradesPerDay !== undefined && rl.maxTradesPerDay !== null) setMaxTradesPerDay(rl.maxTradesPerDay);
+        if (rl.consecutiveLossCooldownMins !== undefined && rl.consecutiveLossCooldownMins !== null) setConsecutiveLossCooldownMins(rl.consecutiveLossCooldownMins);
       }
       return json;
     },
@@ -140,6 +152,10 @@ export function SettingsPage() {
           maxPositions,
           perTradeRiskPct,
           shortOptionStopLossPct,
+          dailyProfitTargetPct,
+          profitLockFloorPct,
+          maxTradesPerDay,
+          consecutiveLossCooldownMins,
         }),
       }),
     onSuccess: () => {
@@ -614,6 +630,52 @@ export function SettingsPage() {
               <CheckCircle2 className="h-4 w-4" /> 15:00 IST
             </div>
           </div>
+          <label className="rounded-lg border border-emerald-500/20 bg-slate-950/60 p-3 block">
+            <span className="text-slate-400">Daily Profit Target (%)</span>
+            <Input
+              type="number"
+              step="0.1"
+              min={0.5}
+              max={50}
+              value={dailyProfitTargetPct}
+              onChange={(e) => setDailyProfitTargetPct(Number(e.target.value))}
+              className="mt-1.5 font-mono text-sm font-semibold text-emerald-400"
+            />
+          </label>
+          <label className="rounded-lg border border-emerald-500/20 bg-slate-950/60 p-3 block">
+            <span className="text-slate-400">Trailing Profit Lock (%)</span>
+            <Input
+              type="number"
+              step="0.1"
+              min={0.1}
+              max={25}
+              value={profitLockFloorPct}
+              onChange={(e) => setProfitLockFloorPct(Number(e.target.value))}
+              className="mt-1.5 font-mono text-sm font-semibold text-emerald-300"
+            />
+          </label>
+          <label className="rounded-lg border border-amber-500/20 bg-slate-950/60 p-3 block">
+            <span className="text-slate-400">Max Trades / Day</span>
+            <Input
+              type="number"
+              min={1}
+              max={50}
+              value={maxTradesPerDay}
+              onChange={(e) => setMaxTradesPerDay(Number(e.target.value))}
+              className="mt-1.5 font-mono text-sm font-semibold text-amber-300"
+            />
+          </label>
+          <label className="rounded-lg border border-amber-500/20 bg-slate-950/60 p-3 block">
+            <span className="text-slate-400">Loss Cooldown (mins)</span>
+            <Input
+              type="number"
+              min={0}
+              max={240}
+              value={consecutiveLossCooldownMins}
+              onChange={(e) => setConsecutiveLossCooldownMins(Number(e.target.value))}
+              className="mt-1.5 font-mono text-sm font-semibold text-amber-300"
+            />
+          </label>
         </CardContent>
       </Card>
         </TabsContent>

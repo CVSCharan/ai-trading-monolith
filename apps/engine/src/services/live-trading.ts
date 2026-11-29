@@ -7,7 +7,7 @@ import {
   type StreamingSignalGenerator,
   type CandleResampled,
 } from '@groww-trading/strategy-core';
-import type { Instrument } from '@groww-trading/shared';
+import { evaluateDisciplineGuardrails, type Instrument } from '@groww-trading/shared';
 import type { GrowwClient } from './groww-client';
 import { livePositions, liveFills } from '../../../api/src/db/schema';
 import { eq, and, isNull, gte } from 'drizzle-orm';
@@ -23,6 +23,10 @@ export interface LiveRiskConfig {
   squareOffMinutesIST?: number; // default 15:00 = 900
   shortOptionStopLossPct?: number; // default 100 (% rise in short option premium)
   longOptionStopLossPct?: number; // optional (% drop in long option premium)
+  dailyProfitTargetPct?: number | null;
+  profitLockFloorPct?: number | null;
+  maxTradesPerDay?: number | null;
+  consecutiveLossCooldownMins?: number | null;
 }
 
 export interface LivePositionState {
@@ -196,6 +200,20 @@ export class LiveTradingEngine {
     const maxLoss = (risk.capital * risk.maxDailyLossPct) / 100;
     if (this.dailyRealizedPnl <= -maxLoss) {
       return { allowed: false, reason: `Daily loss limit (${risk.maxDailyLossPct}%) breached` };
+    }
+
+    const discipline = evaluateDisciplineGuardrails({
+      dayStartCapital: risk.capital,
+      dailyPnl: this.dailyRealizedPnl,
+      peakDailyPnl: Math.max(0, this.dailyRealizedPnl),
+      tradesToday: activePositions.length,
+      dailyProfitTargetPct: risk.dailyProfitTargetPct,
+      profitLockFloorPct: risk.profitLockFloorPct,
+      maxTradesPerDay: risk.maxTradesPerDay,
+      consecutiveLossCooldownMins: risk.consecutiveLossCooldownMins,
+    });
+    if (!discipline.allowed) {
+      return { allowed: false, reason: discipline.reason };
     }
 
     const lots = Math.max(1, Math.round(quantity / risk.lotSize));

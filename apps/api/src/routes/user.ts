@@ -17,6 +17,10 @@ const RiskLimitsSchema = z.object({
   maxPositionsPerStrategy: z.number().int().min(1).max(10).default(1),
   perTradeRiskPct: z.number().min(0.1).max(10),
   shortOptionStopLossPct: z.number().min(10).max(500).default(100),
+  dailyProfitTargetPct: z.number().min(0.5).max(50).nullable().optional(),
+  profitLockFloorPct: z.number().min(0.1).max(25).nullable().optional(),
+  maxTradesPerDay: z.number().int().min(1).max(50).nullable().optional(),
+  consecutiveLossCooldownMins: z.number().int().min(0).max(240).nullable().optional(),
 });
 
 export const userRoutes = new Elysia({ prefix: '/api/user' })

@@ -101,12 +101,16 @@ export interface CostConfig {
 }
 
 export interface RiskConfig {
-  maxDailyLossPct: number;           // 2
-  maxPositions: number;              // 3 (account level)
-  maxPositionsPerStrategy: number;   // 1
-  perTradeRiskPct: number;           // 1
-  blockedPeriods: string[];          // ["09:15-09:30", "15:15-15:30"]
-  shortOptionStopLossPct: number;    // 100 (premium doubles)
+  maxDailyLossPct: number;                    // 2
+  maxPositions: number;                       // 3 (account level)
+  maxPositionsPerStrategy: number;            // 1
+  perTradeRiskPct: number;                    // 1
+  blockedPeriods: string[];                   // ["09:15-09:30", "15:15-15:30"]
+  shortOptionStopLossPct: number;             // 100 (premium doubles)
+  dailyProfitTargetPct?: number | null;       // e.g. 2.5% EOD profit target lock
+  profitLockFloorPct?: number | null;         // e.g. 1.2% trailing EOD profit floor
+  maxTradesPerDay?: number | null;            // e.g. 6 max trades per IST day
+  consecutiveLossCooldownMins?: number | null;// e.g. 30 mins cooldown after 2+ losses
 }
 
 export interface StrategyConfig {

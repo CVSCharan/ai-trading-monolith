@@ -1,0 +1,46 @@
+# Strategy Builder, Accuracy & Rule-Discipline Roadmap
+
+> **Purpose:** Context retrieval & progress tracker for evolving AI Trader from a fixed `9/21 EMA` template runner into a **composable quantitative setup builder** governed by **expectancy, setup accuracy, and server-enforced EOD profit & mindset discipline**.
+
+---
+
+## Core Design Principles
+
+1. **Composable Setups Over Blind Templates:**
+   Strategies must be built from modular, inspectable rules:
+   - **Regime Filter** (when *not* to trade — e.g., `ADX`, `ATR%`, `MarketPulse` regime)
+   - **Confluence Entry Blocks** (`ALL` / `ANY` + `Min Score` across `EMA`, `VWAP`, `RSI`, `SuperTrend`, `ORB`, `PCR/OI`)
+   - **Structured Exits** (`ATR` Stop Loss, `1R` Breakeven move, Trailing SL, Time-Stop, `15:00 IST` EOD square-off)
+2. **Expectancy & Accuracy Over Raw Win Rate:**
+   - Optimize for `Expectancy = (Win% × AvgWin) − (Loss% × AvgLoss)`, `Profit Factor >= 1.4`, `Payoff Ratio`, and `MFE / MAE` (Max Favorable vs Max Adverse Excursion) rather than win rate alone.
+   - Require out-of-sample Walk-Forward validation before promoting a strategy from Backtest → Paper → Live.
+3. **Rule Adherence & EOD Profit Lock (Mindset Engine):**
+   - Protect green days with an EOD Profit Target & Trailing Profit Floor.
+   - Prevent revenge trading and overtrading with consecutive-loss cooldowns and daily trade caps.
+   - Separate **Process Discipline %** (`Rule Followed?`) from trade P&L in the Trade Auditor.
+
+---
+
+## Implementation Progress Tracker
+
+| Phase | Scope | Status | Key Deliverables |
+| --- | --- | --- | --- |
+| **Phase 1** | **Mindset & EOD Profit Lock Guardrails** | `COMPLETED` | `dailyProfitTargetPct`, `profitLockFloorPct`, `maxTradesPerDay`, `consecutiveLossCooldownMins` across `shared`, `api`, `engine`, and `SettingsPage` |
+| **Phase 2** | **Indicator Library & Custom Rule Builder** | `PLANNED` | `VWAP`, `RSI(14)`, `ADX(14)`, `SuperTrend` in `packages/strategy-core`; `RuleSpec` JSON DSL + visual builder in `StrategyBuilderPage` |
+| **Phase 3** | **Accuracy & Rule-Adherence Analytics** | `PLANNED` | `MFE` / `MAE` tracking, `Payoff Ratio`, and automated `Rule Adherence %` scoring in `TradeAuditorPage` & `TradeJournalCard` |
+
+---
+
+## Phase 1 Technical Specification (EOD Profit Lock & Discipline Guardrails)
+
+### Guardrail Parameters (`RiskLimits`)
+- `dailyProfitTargetPct` (optional `number | null`, `0.5% – 50%`): When daily realized + MTM P&L reaches `+dailyProfitTargetPct%` of day-start capital, **new entries are blocked** for the remainder of the IST session to lock EOD profit.
+- `profitLockFloorPct` (optional `number | null`, `0.1% – 25%`): Trailing EOD profit floor. Once intraday peak P&L reaches `dailyProfitTargetPct * 0.75` (or `profitLockFloorPct * 1.5`), if P&L retraces down to `+profitLockFloorPct%`, new entries are locked.
+- `maxTradesPerDay` (optional `number | null`, `1 – 50`): Hard cap on closed + open trades per IST trading day to prevent overtrading in choppy regimes.
+- `consecutiveLossCooldownMins` (optional `number | null`, `0 – 240`): Cooldown window (in minutes) enforced after `2+` consecutive losing trades to prevent revenge trading.
+
+### Enforcement Points
+1. **`packages/shared`**: `RiskLimits` interface (`types.ts`), `DEFAULT_RISK_LIMITS` (`constants.ts`), and pure `evaluateDisciplineGuardrails(...)` helper so both `engine` and `api` share identical, unit-tested logic.
+2. **`apps/api`**: `PATCH /api/user/risk-limits` Zod schema (`routes/user.ts`) persists all discipline guardrails in `users.risk_limits` and writes an `AUDIT_LOG` entry.
+3. **`apps/engine`**: `PaperTradingService.checkRiskLimits` & `LiveTradingService.checkRiskLimits` evaluate `evaluateDisciplineGuardrails(...)` before opening any new position.
+4. **`apps/web`**: `SettingsPage` → **Risk Guardrails** tab exposes inputs for `Daily Profit Target %`, `Trailing Profit Lock %`, `Max Trades / Day`, and `Loss Cooldown (mins)`.

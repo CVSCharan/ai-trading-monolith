@@ -1,5 +1,6 @@
 import pino from 'pino';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, gte, isNull } from 'drizzle-orm';
+import { evaluateDisciplineGuardrails, getISTDateString } from '@groww-trading/shared';
 import {
   calculateTradePnL,
   DEFAULT_COST_CONFIG,
@@ -21,6 +22,7 @@ import type { MarketDataService } from './market-data';
 
 export class PaperTradingEngine {
   private logger: pino.Logger;
+  private peakDailyPnlByPortfolio = new Map<string, { istDate: string; peak: number }>();
 
   constructor(
     private db: any,
@@ -131,6 +133,10 @@ export class PaperTradingEngine {
     const limits = (profile?.riskLimits ?? {}) as {
       maxDailyLossPct?: number;
       maxPositions?: number;
+      dailyProfitTargetPct?: number | null;
+      profitLockFloorPct?: number | null;
+      maxTradesPerDay?: number | null;
+      consecutiveLossCooldownMins?: number | null;
     };
     const maxDailyLossPct = limits.maxDailyLossPct ?? 2;
     const maxPositions = limits.maxPositions ?? 3;
@@ -141,10 +147,57 @@ export class PaperTradingEngine {
       return false;
     }
 
+    const istDate = getISTDateString(new Date());
+    const prevPeak = this.peakDailyPnlByPortfolio.get(portfolio.id);
+    const peakDailyPnl = prevPeak && prevPeak.istDate === istDate ? Math.max(prevPeak.peak, dailyPnl) : dailyPnl;
+    this.peakDailyPnlByPortfolio.set(portfolio.id, { istDate, peak: peakDailyPnl });
+
     const openPositions = await this.db
       .select({ id: paperPositions.id })
       .from(paperPositions)
       .where(and(eq(paperPositions.portfolioId, portfolio.id), isNull(paperPositions.closedAt)));
+
+    let tradesToday = openPositions.length;
+    let consecutiveLosses = 0;
+    let lastLossAt: Date | null = null;
+
+    if (limits.maxTradesPerDay || limits.consecutiveLossCooldownMins) {
+      const startOfDayUtc = new Date(`${istDate}T00:00:00+05:30`);
+      const recentClosed = await this.db
+        .select({ netPnl: paperTrades.netPnl, exitTime: paperTrades.exitTime })
+        .from(paperTrades)
+        .where(and(eq(paperTrades.portfolioId, portfolio.id), gte(paperTrades.exitTime, startOfDayUtc)))
+        .orderBy(desc(paperTrades.exitTime))
+        .limit(50);
+
+      tradesToday += recentClosed.length;
+      for (const t of recentClosed) {
+        if (Number(t.netPnl ?? 0) < 0) {
+          consecutiveLosses += 1;
+          if (!lastLossAt && t.exitTime) lastLossAt = new Date(t.exitTime);
+        } else {
+          break;
+        }
+      }
+    }
+
+    const discipline = evaluateDisciplineGuardrails({
+      dayStartCapital: dayStart,
+      dailyPnl,
+      peakDailyPnl,
+      tradesToday,
+      consecutiveLosses,
+      lastLossAt,
+      dailyProfitTargetPct: limits.dailyProfitTargetPct,
+      profitLockFloorPct: limits.profitLockFloorPct,
+      maxTradesPerDay: limits.maxTradesPerDay,
+      consecutiveLossCooldownMins: limits.consecutiveLossCooldownMins,
+    });
+
+    if (!discipline.allowed) {
+      this.logger.info({ code: discipline.code, reason: discipline.reason }, 'Paper entry blocked by discipline guardrail');
+      return false;
+    }
 
     return openPositions.length < maxPositions;
   }
