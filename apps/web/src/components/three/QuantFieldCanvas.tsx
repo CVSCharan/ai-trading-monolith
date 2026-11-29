@@ -6,11 +6,26 @@ interface QuantFieldCanvasProps {
   interactive?: boolean;
 }
 
+interface OhlcBar {
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+}
+
+interface TradePulse {
+  active: boolean;
+  age: number;
+  x: number;
+  y: number;
+  bullish: boolean;
+}
+
 /**
- * Institutional FinTech 3D Backdrop:
- * - Holographic Quantitative Volatility Sphere (icosahedron wireframe + counter-rotating orbital rings)
- * - Stepped 3D Price-Action & Dual 9/21 EMA Laser Curves with traveling tick pulses
- * - Depth-plane Order-Book Bid/Ask Liquidity Columns
+ * Live Algorithmic Trading 3D Backdrop:
+ * - Real-time scrolling OHLC candlestick tape with a live-ticking rightmost candle
+ * - Dynamic 9 EMA (emerald) & 21 EMA (sky) curves computed from the live closes
+ * - Automated crossover trade-taking signal rings & execution beams
  * Lazy-loaded so Three.js never bloats the main bundle.
  */
 export function QuantFieldCanvas({ interactive = true }: QuantFieldCanvasProps) {
@@ -45,142 +60,141 @@ export function QuantFieldCanvas({ interactive = true }: QuantFieldCanvasProps) 
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x020617, 0.048);
+    scene.fog = new THREE.FogExp2(0x020617, 0.045);
 
-    const camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 100);
-    camera.position.set(0, 1.8, 15.5);
-    camera.lookAt(0, 0, -2);
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
+    camera.position.set(0, 1.5, 16);
+    camera.lookAt(0, -0.2, -2);
 
     const rootGroup = new THREE.Group();
     scene.add(rootGroup);
 
-    // 1. Subtle Architectural Horizon Grid
-    const gridHelper = new THREE.GridHelper(40, 40, 0x0ea5e9, 0x0f172a);
-    gridHelper.position.y = -3.8;
+    // 1. Architectural Horizon Grid
+    const gridHelper = new THREE.GridHelper(44, 44, 0x0ea5e9, 0x0f172a);
+    gridHelper.position.y = -4.0;
     const gridMats = Array.isArray(gridHelper.material) ? gridHelper.material : [gridHelper.material];
     gridMats.forEach((m) => {
       m.transparent = true;
-      m.opacity = 0.22;
+      m.opacity = 0.2;
     });
     rootGroup.add(gridHelper);
 
-    // 2. Central Holographic Volatility Sphere (Geometric Icosahedron + Orbital Rings)
-    const coreGroup = new THREE.Group();
-    coreGroup.position.set(0, 0.3, -4.5);
-    rootGroup.add(coreGroup);
+    // 2. Live Scrolling OHLC Candlestick Tape (44 bars)
+    const BAR_COUNT = 44;
+    const BAR_SPACING = 0.56;
+    const TAPE_WIDTH = BAR_COUNT * BAR_SPACING;
+    const START_X = -TAPE_WIDTH / 2;
 
-    const icoGeo = new THREE.IcosahedronGeometry(3.4, 2);
-    const icoMat = new THREE.MeshBasicMaterial({
-      color: 0x0ea5e9,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.09,
-    });
-    const icoMesh = new THREE.Mesh(icoGeo, icoMat);
-    coreGroup.add(icoMesh);
-
-    const outerRingGeo = new THREE.RingGeometry(4.6, 4.63, 128);
-    const outerRingMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.16,
-    });
-    const outerRing = new THREE.Mesh(outerRingGeo, outerRingMat);
-    outerRing.rotation.x = Math.PI * 0.38;
-    coreGroup.add(outerRing);
-
-    const innerRingGeo = new THREE.RingGeometry(3.9, 3.93, 96);
-    const innerRingMat = new THREE.MeshBasicMaterial({
-      color: 0x10b981,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.18,
-    });
-    const innerRing = new THREE.Mesh(innerRingGeo, innerRingMat);
-    innerRing.rotation.x = -Math.PI * 0.28;
-    innerRing.rotation.y = Math.PI * 0.18;
-    coreGroup.add(innerRing);
-
-    // 3. Authentic Stepped Price-Action Trajectory + Dual 9/21 EMA Curves (Static structure, traveling tick pulses)
-    const pathPointsCount = 96;
-    const priceCurvePts: THREE.Vector3[] = [];
-    const ema9Pts: THREE.Vector3[] = [];
-    const ema21Pts: THREE.Vector3[] = [];
-
-    let priceY = -1.1;
-    let e9 = -1.1;
-    let e21 = -1.2;
-    for (let i = 0; i < pathPointsCount; i++) {
-      const u = i / (pathPointsCount - 1);
-      const x = (u - 0.5) * 24;
-      // Deterministic multi-regime price path (consolidation -> breakout -> trend -> pullback -> expansion)
-      const drift = u < 0.25 ? 0.01 : u < 0.55 ? 0.065 : u < 0.7 ? -0.025 : 0.055;
-      const micro = Math.sin(i * 1.7) * 0.16 + Math.cos(i * 0.65) * 0.12;
-      priceY += drift + micro * 0.35;
-      e9 = e9 * 0.78 + priceY * 0.22;
-      e21 = e21 * 0.9 + priceY * 0.1;
-
-      priceCurvePts.push(new THREE.Vector3(x, priceY, -1.6));
-      ema9Pts.push(new THREE.Vector3(x, e9, -1.2));
-      ema21Pts.push(new THREE.Vector3(x, e21, -1.4));
+    const bars: OhlcBar[] = [];
+    let seedPrice = -0.3;
+    for (let i = 0; i < BAR_COUNT; i++) {
+      const open = seedPrice;
+      const delta = Math.sin(i * 0.42) * 0.48 + Math.cos(i * 0.19) * 0.28;
+      const close = open + delta;
+      const high = Math.max(open, close) + 0.15 + ((i * 3) % 4) * 0.08;
+      const low = Math.min(open, close) - 0.15 - ((i * 5) % 4) * 0.08;
+      bars.push({ open, high, low, close });
+      seedPrice = close;
     }
 
-    const buildLine = (pts: THREE.Vector3[], color: number, opacity: number) => {
-      const geo = new THREE.BufferGeometry().setFromPoints(pts);
-      const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity });
-      return { geo, mat, line: new THREE.Line(geo, mat) };
+    const bodyGeo = new THREE.BoxGeometry(0.28, 1, 0.28);
+    const bodyMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.42 });
+    const bodyMesh = new THREE.InstancedMesh(bodyGeo, bodyMat, BAR_COUNT);
+
+    const wickGeo = new THREE.BoxGeometry(0.045, 1, 0.045);
+    const wickMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5 });
+    const wickMesh = new THREE.InstancedMesh(wickGeo, wickMat, BAR_COUNT);
+
+    const bullColor = new THREE.Color(0x10b981);
+    const bearColor = new THREE.Color(0xf43f5e);
+    const activeColor = new THREE.Color(0x38bdf8);
+
+    rootGroup.add(bodyMesh, wickMesh);
+
+    // 3. Dynamic 9 EMA & 21 EMA Lines computed live from OHLC closes
+    const ema9Positions = new Float32Array(BAR_COUNT * 3);
+    const ema21Positions = new Float32Array(BAR_COUNT * 3);
+
+    const ema9Geo = new THREE.BufferGeometry();
+    ema9Geo.setAttribute('position', new THREE.BufferAttribute(ema9Positions, 3));
+    const ema9Mat = new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.75 });
+    const ema9Line = new THREE.Line(ema9Geo, ema9Mat);
+
+    const ema21Geo = new THREE.BufferGeometry();
+    ema21Geo.setAttribute('position', new THREE.BufferAttribute(ema21Positions, 3));
+    const ema21Mat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 });
+    const ema21Line = new THREE.Line(ema21Geo, ema21Mat);
+
+    rootGroup.add(ema9Line, ema21Line);
+
+    // Live-ticking cursor beacon at the rightmost active bar
+    const beaconGeo = new THREE.SphereGeometry(0.11, 14, 14);
+    const beaconMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.95 });
+    const liveBeacon = new THREE.Mesh(beaconGeo, beaconMat);
+    rootGroup.add(liveBeacon);
+
+    // 4. Trade-Taking Execution Pulse Rings (triggered on 9/21 EMA crossovers)
+    const PULSE_POOL = 6;
+    const pulseRingGeo = new THREE.RingGeometry(0.22, 0.28, 32);
+    const pulseBeamGeo = new THREE.BoxGeometry(0.03, 4.2, 0.03);
+    const pulseMeshes: Array<{
+      ring: THREE.Mesh;
+      ringMat: THREE.MeshBasicMaterial;
+      beam: THREE.Mesh;
+      beamMat: THREE.MeshBasicMaterial;
+      state: TradePulse;
+    }> = [];
+
+    for (let i = 0; i < PULSE_POOL; i++) {
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0x10b981,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0,
+      });
+      const ring = new THREE.Mesh(pulseRingGeo, ringMat);
+      ring.rotation.x = Math.PI * 0.35;
+
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: 0x10b981,
+        transparent: true,
+        opacity: 0,
+      });
+      const beam = new THREE.Mesh(pulseBeamGeo, beamMat);
+
+      rootGroup.add(ring, beam);
+      pulseMeshes.push({
+        ring,
+        ringMat,
+        beam,
+        beamMat,
+        state: { active: false, age: 0, x: 0, y: 0, bullish: true },
+      });
+    }
+
+    const triggerTradePulse = (x: number, y: number, bullish: boolean) => {
+      const slot = pulseMeshes.find((p) => !p.state.active) ?? pulseMeshes[0];
+      slot.state = { active: true, age: 0, x, y, bullish };
+      const hex = bullish ? 0x10b981 : 0xf43f5e;
+      slot.ringMat.color.setHex(hex);
+      slot.beamMat.color.setHex(hex);
     };
 
-    const priceLine = buildLine(priceCurvePts, 0x94a3b8, 0.22);
-    const ema9Line = buildLine(ema9Pts, 0x10b981, 0.55);
-    const ema21Line = buildLine(ema21Pts, 0x0ea5e9, 0.42);
-    rootGroup.add(priceLine.line, ema9Line.line, ema21Line.line);
-
-    // Traveling tick pulse nodes along the EMA9 & EMA21 curves
-    const pulseGeo = new THREE.SphereGeometry(0.09, 12, 12);
-    const pulseMat9 = new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.9 });
-    const pulseMat21 = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 });
-    const pulseNode9 = new THREE.Mesh(pulseGeo, pulseMat9);
-    const pulseNode21 = new THREE.Mesh(pulseGeo, pulseMat21);
-    rootGroup.add(pulseNode9, pulseNode21);
-
-    // 4. Order-Book Bid / Ask Liquidity Depth Bars on Horizon Plane
-    const barCount = 36;
-    const barGeo = new THREE.BoxGeometry(0.28, 1, 0.28);
-    const barMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.26 });
-    const depthBars = new THREE.InstancedMesh(barGeo, barMat, barCount);
-    const emerald = new THREE.Color(0x10b981);
-    const rose = new THREE.Color(0xf43f5e);
-
-    const barSeeds: Array<{ x: number; z: number; baseH: number; phase: number; isBid: boolean }> = [];
-    for (let i = 0; i < barCount; i++) {
-      const isBid = i < barCount / 2;
-      const idx = isBid ? i : i - barCount / 2;
-      const x = isBid ? -2.2 - idx * 0.58 : 2.2 + idx * 0.58;
-      const z = -2.6 - (idx % 3) * 0.85;
-      const baseH = 0.45 + ((idx * 7) % 5) * 0.35;
-      barSeeds.push({ x, z, baseH, phase: idx * 0.65, isBid });
-      depthBars.setColorAt(i, isBid ? emerald : rose);
-    }
-    if (depthBars.instanceColor) depthBars.instanceColor.needsUpdate = true;
-    rootGroup.add(depthBars);
-
-    // 5. Crisp Starfield / Market Data Constellation
-    const starCount = 120;
+    // 5. Subtle Market Data Tick Particles
+    const starCount = 100;
     const starGeo = new THREE.BufferGeometry();
     const starPos = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
-      starPos[i * 3] = (Math.random() - 0.5) * 32;
-      starPos[i * 3 + 1] = Math.random() * 14 - 4;
-      starPos[i * 3 + 2] = (Math.random() - 0.5) * 18 - 4;
+      starPos[i * 3] = (Math.random() - 0.5) * 30;
+      starPos[i * 3 + 1] = Math.random() * 12 - 3.5;
+      starPos[i * 3 + 2] = (Math.random() - 0.5) * 16 - 4;
     }
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
     const starMat = new THREE.PointsMaterial({
       color: 0x38bdf8,
-      size: 0.055,
+      size: 0.05,
       transparent: true,
-      opacity: 0.4,
+      opacity: 0.35,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -214,50 +228,163 @@ export function QuantFieldCanvas({ interactive = true }: QuantFieldCanvasProps) 
 
     const dummy = new THREE.Object3D();
     let rafId = 0;
-    const startTime = performance.now();
+    let lastTime = performance.now();
+    let barProgress = 0;
+    let tickAccumulator = 0;
+    let stepSeed = BAR_COUNT;
+    let prevEmaDiff = 0;
 
-    const sampleCurve = (pts: THREE.Vector3[], progress: number, target: THREE.Vector3) => {
-      const scaled = progress * (pts.length - 1);
-      const idx = Math.floor(scaled);
-      const next = Math.min(pts.length - 1, idx + 1);
-      const frac = scaled - idx;
-      target.lerpVectors(pts[idx], pts[next], frac);
-    };
+    const BAR_DURATION = 1.15; // seconds per live candle
+    const TICK_INTERVAL = 0.09; // live micro-ticks every 90ms
 
     const animate = () => {
-      const t = (performance.now() - startTime) * 0.001;
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - lastTime) * 0.001);
+      lastTime = now;
+      const t = now * 0.001;
+
       mouseX += (targetMouseX - mouseX) * 0.04;
       mouseY += (targetMouseY - mouseY) * 0.04;
 
-      // Rotate geometric volatility sphere & orbital rings
-      icoMesh.rotation.y = t * 0.07;
-      icoMesh.rotation.x = t * 0.03;
-      outerRing.rotation.z = t * 0.09;
-      innerRing.rotation.z = -t * 0.12;
+      if (!prefersReducedMotion) {
+        barProgress += dt / BAR_DURATION;
+        tickAccumulator += dt;
 
-      // Subtle breathing on order-book depth bars (pinned to floor, no floating waves)
-      for (let i = 0; i < barCount; i++) {
-        const b = barSeeds[i];
-        const h = b.baseH + Math.sin(t * 1.4 + b.phase) * 0.16;
-        dummy.position.set(b.x, -3.8 + h / 2, b.z);
-        dummy.scale.set(1, h, 1);
-        dummy.updateMatrix();
-        depthBars.setMatrixAt(i, dummy.matrix);
+        // Live micro-ticks on the rightmost forming candle
+        if (tickAccumulator >= TICK_INTERVAL) {
+          tickAccumulator = 0;
+          const active = bars[BAR_COUNT - 1];
+          const regimeWave = Math.sin(stepSeed * 0.28 + t * 0.4) * 0.14;
+          const tick = (Math.random() - 0.49) * 0.22 + regimeWave * 0.25;
+          active.close = Math.max(-2.6, Math.min(2.6, active.close + tick));
+          active.high = Math.max(active.high, active.close);
+          active.low = Math.min(active.low, active.close);
+        }
+
+        // Candle close -> shift tape left & open next candle
+        if (barProgress >= 1) {
+          barProgress -= 1;
+          stepSeed += 1;
+          const prevClose = bars[BAR_COUNT - 1].close;
+          bars.shift();
+          // Mean-reverting bias so tape stays centered in viewport
+          const revertBias = -prevClose * 0.18;
+          const nextClose = Math.max(-2.4, Math.min(2.4, prevClose + revertBias + (Math.random() - 0.5) * 0.3));
+          bars.push({
+            open: prevClose,
+            high: Math.max(prevClose, nextClose) + 0.06,
+            low: Math.min(prevClose, nextClose) - 0.06,
+            close: nextClose,
+          });
+
+          // Shift active trade pulses left with the tape
+          for (const p of pulseMeshes) {
+            if (p.state.active) {
+              p.state.x -= BAR_SPACING;
+            }
+          }
+        }
       }
-      depthBars.instanceMatrix.needsUpdate = true;
 
-      // Traveling market-tick pulses along EMA9 & EMA21 curves
-      const prog9 = (t * 0.14) % 1;
-      const prog21 = ((t * 0.14) + 0.5) % 1;
-      sampleCurve(ema9Pts, prog9, pulseNode9.position);
-      sampleCurve(ema21Pts, prog21, pulseNode21.position);
+      const scrollOffset = barProgress * BAR_SPACING;
 
-      stars.rotation.y = t * 0.015;
+      // Update OHLC InstancedMeshes & compute 9/21 EMA live
+      let e9 = bars[0].close;
+      let e21 = bars[0].close;
+      let latestE9 = e9;
+      let latestE21 = e21;
+      let latestX = 0;
 
-      // Smooth camera parallax
-      camera.position.x = mouseX * 1.3;
-      camera.position.y = 1.8 - mouseY * 0.55;
-      camera.lookAt(0, -0.2, -3);
+      for (let i = 0; i < BAR_COUNT; i++) {
+        const b = bars[i];
+        const x = START_X + i * BAR_SPACING - scrollOffset;
+        const isBull = b.close >= b.open;
+        const bodyH = Math.max(0.06, Math.abs(b.close - b.open));
+        const bodyMid = (b.open + b.close) / 2;
+        const wickH = Math.max(0.12, b.high - b.low);
+        const wickMid = (b.high + b.low) / 2;
+
+        // Body
+        dummy.position.set(x, bodyMid, -2.0);
+        dummy.scale.set(1, bodyH, 1);
+        dummy.updateMatrix();
+        bodyMesh.setMatrixAt(i, dummy.matrix);
+
+        // Wick
+        dummy.position.set(x, wickMid, -2.0);
+        dummy.scale.set(1, wickH, 1);
+        dummy.updateMatrix();
+        wickMesh.setMatrixAt(i, dummy.matrix);
+
+        const col = i === BAR_COUNT - 1 ? activeColor : isBull ? bullColor : bearColor;
+        bodyMesh.setColorAt(i, col);
+        wickMesh.setColorAt(i, col);
+
+        // 9 / 21 EMA
+        e9 = e9 * 0.8 + b.close * 0.2;
+        e21 = e21 * 0.909 + b.close * 0.091;
+
+        ema9Positions[i * 3] = x;
+        ema9Positions[i * 3 + 1] = e9;
+        ema9Positions[i * 3 + 2] = -1.55;
+
+        ema21Positions[i * 3] = x;
+        ema21Positions[i * 3 + 1] = e21;
+        ema21Positions[i * 3 + 2] = -1.7;
+
+        if (i === BAR_COUNT - 1) {
+          latestE9 = e9;
+          latestE21 = e21;
+          latestX = x;
+          liveBeacon.position.set(x, b.close, -1.4);
+          beaconMat.color.copy(isBull ? bullColor : bearColor);
+        }
+      }
+
+      bodyMesh.instanceMatrix.needsUpdate = true;
+      wickMesh.instanceMatrix.needsUpdate = true;
+      if (bodyMesh.instanceColor) bodyMesh.instanceColor.needsUpdate = true;
+      if (wickMesh.instanceColor) wickMesh.instanceColor.needsUpdate = true;
+
+      ema9Geo.attributes.position.needsUpdate = true;
+      ema21Geo.attributes.position.needsUpdate = true;
+
+      // Detect 9/21 EMA crossover on the live edge -> fire trade execution pulse
+      const emaDiff = latestE9 - latestE21;
+      if (!prefersReducedMotion && prevEmaDiff !== 0) {
+        if (prevEmaDiff <= 0 && emaDiff > 0) {
+          triggerTradePulse(latestX, latestE9, true);
+        } else if (prevEmaDiff >= 0 && emaDiff < 0) {
+          triggerTradePulse(latestX, latestE9, false);
+        }
+      }
+      prevEmaDiff = emaDiff;
+
+      // Animate active trade-taking signal rings & beams
+      for (const p of pulseMeshes) {
+        if (!p.state.active) continue;
+        p.state.age += dt;
+        const life = p.state.age / 2.2;
+        if (life >= 1) {
+          p.state.active = false;
+          p.ringMat.opacity = 0;
+          p.beamMat.opacity = 0;
+          continue;
+        }
+        const scale = 1 + life * 4.5;
+        p.ring.position.set(p.state.x, p.state.y, -1.45);
+        p.ring.scale.set(scale, scale, 1);
+        p.ringMat.opacity = (1 - life) * 0.75;
+
+        p.beam.position.set(p.state.x, p.state.y, -1.6);
+        p.beamMat.opacity = (1 - life) * 0.28;
+      }
+
+      stars.rotation.y = t * 0.012;
+
+      camera.position.x = mouseX * 1.1;
+      camera.position.y = 1.5 - mouseY * 0.45;
+      camera.lookAt(0, -0.2, -2);
 
       renderer.render(scene, camera);
 
@@ -276,23 +403,22 @@ export function QuantFieldCanvas({ interactive = true }: QuantFieldCanvasProps) 
         window.removeEventListener('pointermove', handlePointerMove);
       }
       gridHelper.dispose();
-      icoGeo.dispose();
-      icoMat.dispose();
-      outerRingGeo.dispose();
-      outerRingMat.dispose();
-      innerRingGeo.dispose();
-      innerRingMat.dispose();
-      priceLine.geo.dispose();
-      priceLine.mat.dispose();
-      ema9Line.geo.dispose();
-      ema9Line.mat.dispose();
-      ema21Line.geo.dispose();
-      ema21Line.mat.dispose();
-      pulseGeo.dispose();
-      pulseMat9.dispose();
-      pulseMat21.dispose();
-      barGeo.dispose();
-      barMat.dispose();
+      bodyGeo.dispose();
+      bodyMat.dispose();
+      wickGeo.dispose();
+      wickMat.dispose();
+      ema9Geo.dispose();
+      ema9Mat.dispose();
+      ema21Geo.dispose();
+      ema21Mat.dispose();
+      beaconGeo.dispose();
+      beaconMat.dispose();
+      pulseRingGeo.dispose();
+      pulseBeamGeo.dispose();
+      for (const p of pulseMeshes) {
+        p.ringMat.dispose();
+        p.beamMat.dispose();
+      }
       starGeo.dispose();
       starMat.dispose();
       renderer.dispose();
