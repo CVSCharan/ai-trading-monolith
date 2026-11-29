@@ -60,6 +60,28 @@ export function LiveTradingPage() {
     queryFn: () => fetchJson<{ positions: Array<Record<string, any>> }>('/api/live/positions', { credentials: 'include' }),
   });
 
+  const { data: brokerMargins, error: marginsError, refetch: refetchMargins } = useQuery<Record<string, any>>({
+    queryKey: ['groww-margins'],
+    queryFn: () => fetchJson<Record<string, any>>('/api/groww/margins', { credentials: 'include' }),
+    retry: false,
+  });
+
+  const { data: brokerHoldings, error: holdingsError, refetch: refetchHoldings } = useQuery<{ holdings?: Array<Record<string, any>>; payload?: Array<Record<string, any>> }>({
+    queryKey: ['groww-holdings'],
+    queryFn: () => fetchJson<{ holdings?: Array<Record<string, any>>; payload?: Array<Record<string, any>> }>('/api/groww/holdings', { credentials: 'include' }),
+    retry: false,
+  });
+
+  const { data: brokerPositions, error: brokerPositionsError, refetch: refetchBrokerPositions } = useQuery<{ positions?: Array<Record<string, any>>; payload?: Array<Record<string, any>> }>({
+    queryKey: ['groww-positions'],
+    queryFn: () => fetchJson<{ positions?: Array<Record<string, any>>; payload?: Array<Record<string, any>> }>('/api/groww/positions', { credentials: 'include' }),
+    retry: false,
+  });
+
+  const holdingsList = brokerHoldings?.holdings ?? brokerHoldings?.payload ?? (Array.isArray(brokerHoldings) ? brokerHoldings : []);
+  const brokerPosList = brokerPositions?.positions ?? brokerPositions?.payload ?? (Array.isArray(brokerPositions) ? brokerPositions : []);
+  const marginPayload = brokerMargins?.payload ?? brokerMargins;
+
   const enableMutation = useMutation({
     mutationFn: (code: string) =>
       fetchJson('/api/live/enable', {
@@ -331,6 +353,98 @@ export function LiveTradingPage() {
                     <Badge variant={ord['status'] === 'COMPLETE' ? 'success' : 'info'}>{ord['status']}</Badge>
                   </div>
                 ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Real Broker Margins, Holdings & Positions */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card>
+          <CardHeader className="flex-row items-center justify-between space-y-0">
+            <div>
+              <CardTitle>Broker Margins (Groww)</CardTitle>
+              <CardDescription>Real-time account funds &amp; collateral</CardDescription>
+            </div>
+            <Button variant="ghost" size="sm" onClick={() => void refetchMargins()}>Refresh</Button>
+          </CardHeader>
+          <CardContent>
+            {marginsError ? (
+              <p className="text-xs text-slate-400">{marginsError.message}</p>
+            ) : !marginPayload ? (
+              <SkeletonTable rows={3} cols={2} />
+            ) : (
+              <div className="space-y-2 text-xs font-mono">
+                <div className="flex justify-between rounded border border-slate-800 px-3 py-2">
+                  <span className="text-slate-400">Clear Cash</span>
+                  <span className="text-emerald-400">₹{Number(marginPayload['clear_cash'] ?? marginPayload['availableMargin'] ?? 0).toLocaleString('en-IN')}</span>
+                </div>
+                <div className="flex justify-between rounded border border-slate-800 px-3 py-2">
+                  <span className="text-slate-400">Net Margin Used</span>
+                  <span className="text-amber-300">₹{Number(marginPayload['net_margin_used'] ?? marginPayload['usedMargin'] ?? 0).toLocaleString('en-IN')}</span>
+                </div>
+                <div className="flex justify-between rounded border border-slate-800 px-3 py-2">
+                  <span className="text-slate-400">Collateral Available</span>
+                  <span className="text-slate-200">₹{Number(marginPayload['collateral_available'] ?? 0).toLocaleString('en-IN')}</span>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex-row items-center justify-between space-y-0">
+            <div>
+              <CardTitle>Broker Holdings ({holdingsList.length})</CardTitle>
+              <CardDescription>Demat equity &amp; ETF holdings</CardDescription>
+            </div>
+            <Button variant="ghost" size="sm" onClick={() => void refetchHoldings()}>Refresh</Button>
+          </CardHeader>
+          <CardContent>
+            {holdingsError ? (
+              <p className="text-xs text-slate-400">{holdingsError.message}</p>
+            ) : holdingsList.length === 0 ? (
+              <p className="text-xs text-slate-400">No demat holdings found in Groww account.</p>
+            ) : (
+              <div className="space-y-2 text-xs font-mono max-h-56 overflow-y-auto">
+                {holdingsList.map((h: Record<string, any>, idx: number) => (
+                  <div key={h['isin'] ?? h['trading_symbol'] ?? idx} className="flex justify-between rounded border border-slate-800 px-3 py-2">
+                    <span>{h['trading_symbol'] ?? h['symbol']} · {h['quantity']} qty</span>
+                    <span className="text-slate-300">Avg ₹{Number(h['average_price'] ?? h['avgPrice'] ?? 0).toFixed(2)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex-row items-center justify-between space-y-0">
+            <div>
+              <CardTitle>Broker Positions ({brokerPosList.length})</CardTitle>
+              <CardDescription>Direct Groww intraday / F&amp;O positions</CardDescription>
+            </div>
+            <Button variant="ghost" size="sm" onClick={() => void refetchBrokerPositions()}>Refresh</Button>
+          </CardHeader>
+          <CardContent>
+            {brokerPositionsError ? (
+              <p className="text-xs text-slate-400">{brokerPositionsError.message}</p>
+            ) : brokerPosList.length === 0 ? (
+              <p className="text-xs text-slate-400">No active broker positions on Groww.</p>
+            ) : (
+              <div className="space-y-2 text-xs font-mono max-h-56 overflow-y-auto">
+                {brokerPosList.map((p: Record<string, any>, idx: number) => {
+                  const pnl = Number(p['unrealised_pnl'] ?? p['realised_pnl'] ?? p['pnl'] ?? 0);
+                  return (
+                    <div key={p['trading_symbol'] ?? idx} className="flex justify-between rounded border border-slate-800 px-3 py-2">
+                      <span>{p['trading_symbol'] ?? p['symbol']} · {p['quantity']}</span>
+                      <span className={pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                        {pnl >= 0 ? '+' : ''}₹{pnl.toFixed(2)}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </CardContent>

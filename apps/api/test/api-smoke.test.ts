@@ -6,6 +6,8 @@ import { liveTradingRoutes } from '../src/routes/live-trading';
 import { watchlistRoutes } from '../src/routes/watchlist';
 import { auditRoutes } from '../src/routes/audit';
 import { userRoutes } from '../src/routes/user';
+import { growwRoutes } from '../src/routes/groww';
+import { upstoxRoutes } from '../src/routes/upstox';
 import { enforceRateLimit } from '../src/middleware/rate-limit-middleware';
 
 describe('Control Plane & API Smoke Suite (GAP-07 / S6-012)', () => {
@@ -37,6 +39,20 @@ describe('Control Plane & API Smoke Suite (GAP-07 / S6-012)', () => {
   test('blocks unauthorized access to /api/user/profile without session cookie', async () => {
     const res = await userRoutes.handle(new Request('http://localhost/api/user/profile'));
     expect(res.status).toBe(401);
+  });
+
+  test('blocks unauthorized access to analytics, holdings, positions, and margins endpoints', async () => {
+    const endpoints = [
+      tradeRoutes.handle(new Request('http://localhost/api/trades/analytics')),
+      growwRoutes.handle(new Request('http://localhost/api/groww/holdings')),
+      upstoxRoutes.handle(new Request('http://localhost/api/upstox/holdings')),
+      upstoxRoutes.handle(new Request('http://localhost/api/upstox/positions')),
+      upstoxRoutes.handle(new Request('http://localhost/api/upstox/margins')),
+    ];
+    const responses = await Promise.all(endpoints);
+    for (const res of responses) {
+      expect(res.status).toBe(401);
+    }
   });
 
   test('enforces strict rate limits on sensitive auth endpoints', async () => {

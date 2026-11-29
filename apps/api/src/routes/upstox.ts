@@ -10,13 +10,33 @@ import { upstoxCredentials } from '../db/schema';
 import { authPlugin, requireAuth, requireRole } from '../middleware/auth-middleware';
 import { logAuditEvent } from '../middleware/audit-middleware';
 import { createRateLimitPlugin } from '../middleware/rate-limit-middleware';
-import { encrypt, getMasterKey } from '../utils/encryption';
+import { encrypt, decrypt, getMasterKey } from '../utils/encryption';
 import { UpstoxClient } from '@groww-trading/shared';
 
 function maskSecret(val?: string): string | null {
   if (!val) return null;
   if (val.length <= 8) return '****';
   return `${val.slice(0, 4)}…${val.slice(-4)}`;
+}
+
+async function getUserUpstoxClient(userId: string): Promise<UpstoxClient> {
+  const [dbCred] = await db
+    .select({
+      accessTokenEncrypted: upstoxCredentials.accessTokenEncrypted,
+      analyticsTokenEncrypted: upstoxCredentials.analyticsTokenEncrypted,
+    })
+    .from(upstoxCredentials)
+    .where(eq(upstoxCredentials.userId, userId))
+    .limit(1);
+
+  const accessToken = dbCred?.accessTokenEncrypted
+    ? decrypt(dbCred.accessTokenEncrypted, getMasterKey())
+    : config.upstox.accessToken;
+  const analyticsToken = dbCred?.analyticsTokenEncrypted
+    ? decrypt(dbCred.analyticsTokenEncrypted, getMasterKey())
+    : config.upstox.analyticsToken;
+
+  return new UpstoxClient({ accessToken, analyticsToken });
 }
 
 export const upstoxRoutes = new Elysia({ prefix: '/api/upstox' })
@@ -217,4 +237,43 @@ export const upstoxRoutes = new Elysia({ prefix: '/api/upstox' })
       };
     },
     { query: t.Object({ code: t.String() }) },
-  );
+  )
+
+  // ── GET /api/upstox/margins ───────────────────────────────────
+  .get('/margins', async ({ userId, set }) => {
+    if (!requireAuth(userId, set)) return { error: 'Unauthorized' };
+    try {
+      const client = await getUserUpstoxClient(userId);
+      const margins = await client.getMargins();
+      return { margins };
+    } catch (err) {
+      set.status = 400;
+      return { error: err instanceof Error ? err.message : 'Failed to fetch Upstox margins' };
+    }
+  })
+
+  // ── GET /api/upstox/positions ─────────────────────────────────
+  .get('/positions', async ({ userId, set }) => {
+    if (!requireAuth(userId, set)) return { error: 'Unauthorized' };
+    try {
+      const client = await getUserUpstoxClient(userId);
+      const positions = await client.getPositions();
+      return { positions };
+    } catch (err) {
+      set.status = 400;
+      return { error: err instanceof Error ? err.message : 'Failed to fetch Upstox positions' };
+    }
+  })
+
+  // ── GET /api/upstox/holdings ──────────────────────────────────
+  .get('/holdings', async ({ userId, set }) => {
+    if (!requireAuth(userId, set)) return { error: 'Unauthorized' };
+    try {
+      const client = await getUserUpstoxClient(userId);
+      const holdings = await client.getHoldings();
+      return { holdings };
+    } catch (err) {
+      set.status = 400;
+      return { error: err instanceof Error ? err.message : 'Failed to fetch Upstox holdings' };
+    }
+  });

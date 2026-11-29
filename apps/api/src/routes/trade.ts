@@ -1,7 +1,7 @@
 import { Elysia } from 'elysia';
-import { and, asc, desc, eq, gte, gt, lt, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, gt, isNotNull, lt, lte } from 'drizzle-orm';
 import { db } from '../db';
-import { backtestRuns, backtestTrades, candles1m, instruments } from '../db/schema';
+import { backtestRuns, backtestTrades, candles1m, instruments, livePositions, paperPortfolios, paperTrades } from '../db/schema';
 import { authPlugin, requireAuth } from '../middleware/auth-middleware';
 
 export const tradeRoutes = new Elysia({ prefix: '/api/trades' })
@@ -35,6 +35,50 @@ export const tradeRoutes = new Elysia({ prefix: '/api/trades' })
       .limit(50);
 
     return { trades: recent };
+  })
+  .get('/analytics', async ({ query, userId, set }) => {
+    if (!requireAuth(userId, set)) return { error: 'Unauthorized' };
+
+    const mode = query['mode'] === 'live' ? 'live' : 'paper';
+
+    if (mode === 'live') {
+      const closedLive = await db
+        .select({
+          pnl: livePositions.realizedPnl,
+          exitTime: livePositions.closedAt,
+          exitReason: livePositions.closedReason,
+        })
+        .from(livePositions)
+        .where(and(eq(livePositions.userId, userId), isNotNull(livePositions.closedAt)))
+        .orderBy(asc(livePositions.closedAt))
+        .limit(500);
+
+      return computeTradeAnalytics(closedLive, 1_000_000);
+    }
+
+    const [portfolio] = await db
+      .select({ id: paperPortfolios.id, dayStartValue: paperPortfolios.dayStartValue })
+      .from(paperPortfolios)
+      .where(eq(paperPortfolios.userId, userId))
+      .orderBy(desc(paperPortfolios.updatedAt))
+      .limit(1);
+
+    if (!portfolio) {
+      return computeTradeAnalytics([], 500_000);
+    }
+
+    const closedPaper = await db
+      .select({
+        pnl: paperTrades.netPnl,
+        exitTime: paperTrades.exitTime,
+        exitReason: paperTrades.exitReason,
+      })
+      .from(paperTrades)
+      .where(and(eq(paperTrades.portfolioId, portfolio.id), isNotNull(paperTrades.exitTime)))
+      .orderBy(asc(paperTrades.exitTime))
+      .limit(500);
+
+    return computeTradeAnalytics(closedPaper, Number(portfolio.dayStartValue ?? 500_000));
   })
   .get('/:id', async ({ params, userId, set }) => {
     if (!requireAuth(userId, set)) return { error: 'Unauthorized' };
@@ -136,3 +180,80 @@ export const tradeRoutes = new Elysia({ prefix: '/api/trades' })
 
     return { prevId: prev?.id ?? null, nextId: next?.id ?? null };
   });
+
+function computeTradeAnalytics(
+  rows: Array<{ pnl: string | null; exitTime: Date | null; exitReason: string | null }>,
+  initialCapital: number,
+) {
+  let equity = initialCapital;
+  let peak = initialCapital;
+  let maxDrawdown = 0;
+  let maxDrawdownPct = 0;
+  let totalNetPnl = 0;
+  let winCount = 0;
+  let lossCount = 0;
+  let grossWin = 0;
+  let grossLoss = 0;
+  const byExitReason: Record<string, { count: number; netPnl: number }> = {};
+  const equityCurve: Array<{ index: number; date: string; equity: number; pnl: number }> = [];
+
+  rows.forEach((row, idx) => {
+    const pnl = Number(row.pnl ?? 0);
+    totalNetPnl += pnl;
+    equity += pnl;
+    if (equity > peak) peak = equity;
+    const dd = peak - equity;
+    if (dd > maxDrawdown) {
+      maxDrawdown = dd;
+      maxDrawdownPct = peak > 0 ? (dd / peak) * 100 : 0;
+    }
+
+    if (pnl > 0) {
+      winCount += 1;
+      grossWin += pnl;
+    } else if (pnl < 0) {
+      lossCount += 1;
+      grossLoss += Math.abs(pnl);
+    }
+
+    const reason = row.exitReason ?? 'UNKNOWN';
+    if (!byExitReason[reason]) byExitReason[reason] = { count: 0, netPnl: 0 };
+    byExitReason[reason].count += 1;
+    byExitReason[reason].netPnl = Number((byExitReason[reason].netPnl + pnl).toFixed(2));
+
+    equityCurve.push({
+      index: idx + 1,
+      date: row.exitTime ? row.exitTime.toISOString().slice(0, 10) : `#${idx + 1}`,
+      equity: Number(equity.toFixed(2)),
+      pnl: Number(pnl.toFixed(2)),
+    });
+  });
+
+  const totalTrades = rows.length;
+  const winRatePct = totalTrades > 0 ? (winCount / totalTrades) * 100 : 0;
+  const avgWin = winCount > 0 ? grossWin / winCount : 0;
+  const avgLoss = lossCount > 0 ? grossLoss / lossCount : 0;
+  const profitFactor = grossLoss > 0 ? grossWin / grossLoss : winCount > 0 ? 99 : 0;
+  const expectancy =
+    totalTrades > 0
+      ? (winCount / totalTrades) * avgWin - (lossCount / totalTrades) * avgLoss
+      : 0;
+
+  return {
+    totalTrades,
+    winCount,
+    lossCount,
+    winRatePct: Number(winRatePct.toFixed(2)),
+    totalNetPnl: Number(totalNetPnl.toFixed(2)),
+    grossWin: Number(grossWin.toFixed(2)),
+    grossLoss: Number(grossLoss.toFixed(2)),
+    avgWin: Number(avgWin.toFixed(2)),
+    avgLoss: Number(avgLoss.toFixed(2)),
+    profitFactor: Number(profitFactor.toFixed(2)),
+    expectancy: Number(expectancy.toFixed(2)),
+    maxDrawdown: Number(maxDrawdown.toFixed(2)),
+    maxDrawdownPct: Number(maxDrawdownPct.toFixed(2)),
+    byExitReason,
+    equityCurve: equityCurve.slice(-40),
+  };
+}

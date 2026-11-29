@@ -312,4 +312,41 @@ export class UpstoxClient implements BrokerAdapter {
       usedMargin: data?.equity?.used_margin ?? 0,
     };
   }
+
+  async getHoldings(): Promise<
+    Array<{
+      symbol: string;
+      isin: string;
+      quantity: number;
+      avgPrice: number;
+      ltp: number;
+      pnl: number;
+      dayChangePct: number;
+    }>
+  > {
+    const data = await this.request<
+      Array<{
+        tradingsymbol?: string;
+        trading_symbol?: string;
+        isin?: string;
+        quantity?: number;
+        average_price?: number;
+        last_price?: number;
+        pnl?: number;
+        day_change_percentage?: number;
+      }>
+    >('/v2/portfolio/long-term-holdings', {
+      token: this.getReadToken(),
+    });
+
+    return (data ?? []).map((h) => ({
+      symbol: String(h.tradingsymbol ?? h.trading_symbol ?? ''),
+      isin: String(h.isin ?? ''),
+      quantity: Number(h.quantity ?? 0),
+      avgPrice: Number(h.average_price ?? 0),
+      ltp: Number(h.last_price ?? 0),
+      pnl: Number(h.pnl ?? 0),
+      dayChangePct: Number(h.day_change_percentage ?? 0),
+    }));
+  }
 }

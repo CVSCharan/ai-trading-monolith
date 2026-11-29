@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { Skeleton, SkeletonChart, SkeletonMarketGrid, SkeletonMetricCard, SkeletonTable } from '../components/ui/skeleton';
 import { QueryErrorState } from '../components/ui/query-feedback';
+import { useWebSocket } from '../hooks/useWebSocket';
 import { fetchJson } from '../lib/api';
 
 interface PaperDashboardResponse {
@@ -61,6 +62,24 @@ export function DashboardPage() {
     queryFn: () => fetchJson('/api/news/brief', { credentials: 'include' }),
   });
 
+  const { data: analytics } = useQuery<{
+    totalTrades: number;
+    winRatePct: number;
+    totalNetPnl: number;
+    avgWin: number;
+    avgLoss: number;
+    profitFactor: number;
+    expectancy: number;
+    maxDrawdown: number;
+    maxDrawdownPct: number;
+  }>({
+    queryKey: ['trade-analytics', 'paper'],
+    queryFn: () => fetchJson('/api/trades/analytics?mode=paper', { credentials: 'include' }),
+    refetchInterval: 30_000,
+  });
+
+  const { events: wsSignalEvents } = useWebSocket(['signals']);
+
   const capital = Number(paper?.portfolio?.totalValue ?? 0);
   const dayPnl = Number(paper?.portfolio?.dailyPnl ?? 0);
   const trades = paper?.trades ?? [];
@@ -68,17 +87,24 @@ export function DashboardPage() {
 
   const wins = trades.filter((t) => Number(t.netPnl ?? 0) > 0);
   const losses = trades.filter((t) => Number(t.netPnl ?? 0) < 0);
-  const winRatePct = trades.length > 0 ? (wins.length / trades.length) * 100 : null;
+  const winRatePct = analytics ? analytics.winRatePct : trades.length > 0 ? (wins.length / trades.length) * 100 : null;
   const grossWin = wins.reduce((s, t) => s + Number(t.netPnl ?? 0), 0);
   const grossLoss = Math.abs(losses.reduce((s, t) => s + Number(t.netPnl ?? 0), 0));
-  const profitFactor = grossLoss > 0 ? grossWin / grossLoss : null;
+  const profitFactor = analytics ? analytics.profitFactor : grossLoss > 0 ? grossWin / grossLoss : null;
 
-  const recentSignals: SignalFeedItem[] = trades.slice(0, 5).map((t) => ({
-    id: t.id,
-    symbol: t.optionSymbol ?? 'NIFTY OPT',
-    signalType: Number(t.netPnl ?? 0) >= 0 ? 'EXIT_PROFIT' : 'EXIT_STOP',
-    time: t.exitTime ? new Date(t.exitTime).toLocaleTimeString('en-IN') : 'IST',
-  }));
+  const recentSignals: SignalFeedItem[] = wsSignalEvents
+    .filter((e) => e.channel === 'signals' && e.data && typeof e.data === 'object')
+    .slice(0, 6)
+    .map((e, idx) => {
+      const d = e.data as Record<string, any>;
+      return {
+        id: String(d['id'] ?? `${e.timestamp}-${idx}`),
+        symbol: String(d['optionSymbol'] ?? d['symbol'] ?? 'NIFTY'),
+        signalType: String(d['signalType'] ?? d['side'] ?? 'SIGNAL'),
+        price: typeof d['price'] === 'number' ? d['price'] : undefined,
+        time: new Date(e.timestamp).toLocaleTimeString('en-IN'),
+      };
+    });
 
   if (isLoading && !paper) {
     return (
@@ -234,6 +260,46 @@ export function DashboardPage() {
       </Card>
 
       <MarketSessionsDashboardCard />
+
+      {analytics && analytics.totalTrades > 0 && (
+        <Card>
+          <CardHeader className="flex-row items-center justify-between space-y-0">
+            <div>
+              <CardTitle>Portfolio Analytics ({analytics.totalTrades} Closed Trades)</CardTitle>
+              <CardDescription>Computed from real database fills &amp; net realized P&amp;L</CardDescription>
+            </div>
+            <Badge variant={analytics.totalNetPnl >= 0 ? 'success' : 'danger'}>
+              Net {analytics.totalNetPnl >= 0 ? '+' : ''}₹{analytics.totalNetPnl.toLocaleString('en-IN')}
+            </Badge>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-4 text-xs font-mono">
+            <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+              <div className="text-slate-400">Expectancy / Trade</div>
+              <div className={`mt-1 text-base font-semibold ${analytics.expectancy >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                {analytics.expectancy >= 0 ? '+' : ''}₹{analytics.expectancy.toFixed(2)}
+              </div>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+              <div className="text-slate-400">Max Drawdown</div>
+              <div className="mt-1 text-base font-semibold text-rose-400">
+                -₹{analytics.maxDrawdown.toLocaleString('en-IN')} ({analytics.maxDrawdownPct.toFixed(2)}%)
+              </div>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+              <div className="text-slate-400">Avg Win</div>
+              <div className="mt-1 text-base font-semibold text-emerald-400">
+                +₹{analytics.avgWin.toFixed(2)}
+              </div>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+              <div className="text-slate-400">Avg Loss</div>
+              <div className="mt-1 text-base font-semibold text-rose-400">
+                -₹{analytics.avgLoss.toFixed(2)}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {briefData?.brief && (
         <Card className="border-sky-500/20 bg-slate-900/70">

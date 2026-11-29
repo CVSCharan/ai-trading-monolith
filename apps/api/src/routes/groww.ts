@@ -16,6 +16,34 @@ const ConnectSchema = z.object({
 
 const GROWW_API_BASE_URL = process.env['GROWW_API_BASE_URL'] ?? 'https://api.groww.in';
 
+async function fetchGrowwUserEndpoint(
+  userId: string,
+  path: string,
+  label: string,
+  set: { status?: number | string },
+) {
+  const [cred] = await db
+    .select({ accessTokenEncrypted: growwCredentials.accessTokenEncrypted })
+    .from(growwCredentials)
+    .where(eq(growwCredentials.userId, userId))
+    .limit(1);
+
+  if (!cred?.accessTokenEncrypted) {
+    set.status = 400;
+    return { error: 'Groww access token not synced yet. Click Test / Refresh Access Token in Settings.' };
+  }
+
+  const token = decrypt(cred.accessTokenEncrypted, getMasterKey());
+  const response = await fetch(`${GROWW_API_BASE_URL}${path}`, {
+    headers: { Authorization: `Bearer ${token}`, 'X-API-VERSION': '1.0' },
+  });
+  if (!response.ok) {
+    set.status = 502;
+    return { error: `${label} error: ${response.status}` };
+  }
+  return response.json();
+}
+
 export const growwRoutes = new Elysia({ prefix: '/api/groww' })
   .use(authPlugin)
   .use(createRateLimitPlugin({ name: 'groww-auth', maxRequests: 10, windowMs: 60_000 }))
@@ -201,53 +229,19 @@ export const growwRoutes = new Elysia({ prefix: '/api/groww' })
   // ── GET /api/groww/margins (S8-002) ───────────────────────────
   .get('/margins', async ({ userId, set }) => {
     if (!requireAuth(userId, set)) return { error: 'Unauthorized' };
-
-    const [cred] = await db
-      .select({ accessTokenEncrypted: growwCredentials.accessTokenEncrypted })
-      .from(growwCredentials)
-      .where(eq(growwCredentials.userId, userId))
-      .limit(1);
-
-    if (!cred?.accessTokenEncrypted) {
-      set.status = 400;
-      return { error: 'Groww access token not synced yet. Click Test / Refresh Access Token in Settings.' };
-    }
-
-    const token = decrypt(cred.accessTokenEncrypted, getMasterKey());
-    const response = await fetch(`${GROWW_API_BASE_URL}/v1/margins/detail/user`, {
-      headers: { Authorization: `Bearer ${token}`, 'X-API-VERSION': '1.0' },
-    });
-    if (!response.ok) {
-      set.status = 502;
-      return { error: `Groww margins error: ${response.status}` };
-    }
-    return response.json();
+    return fetchGrowwUserEndpoint(userId, '/v1/margins/detail/user', 'Groww margins', set);
   })
 
   // ── GET /api/groww/positions (S8-005) ─────────────────────────
   .get('/positions', async ({ userId, set }) => {
     if (!requireAuth(userId, set)) return { error: 'Unauthorized' };
+    return fetchGrowwUserEndpoint(userId, '/v1/positions/user', 'Groww positions', set);
+  })
 
-    const [cred] = await db
-      .select({ accessTokenEncrypted: growwCredentials.accessTokenEncrypted })
-      .from(growwCredentials)
-      .where(eq(growwCredentials.userId, userId))
-      .limit(1);
-
-    if (!cred?.accessTokenEncrypted) {
-      set.status = 400;
-      return { error: 'Groww access token not synced yet.' };
-    }
-
-    const token = decrypt(cred.accessTokenEncrypted, getMasterKey());
-    const response = await fetch(`${GROWW_API_BASE_URL}/v1/positions/user`, {
-      headers: { Authorization: `Bearer ${token}`, 'X-API-VERSION': '1.0' },
-    });
-    if (!response.ok) {
-      set.status = 502;
-      return { error: `Groww positions error: ${response.status}` };
-    }
-    return response.json();
+  // ── GET /api/groww/holdings ───────────────────────────────────
+  .get('/holdings', async ({ userId, set }) => {
+    if (!requireAuth(userId, set)) return { error: 'Unauthorized' };
+    return fetchGrowwUserEndpoint(userId, '/v1/holdings/user', 'Groww holdings', set);
   })
 
   // ── POST /api/groww/smart-order (S8-003: OCO / GTT) ───────────
