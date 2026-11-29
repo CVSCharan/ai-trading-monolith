@@ -8,6 +8,7 @@
   ],
   "scripts": {
     "dev": "turbo run dev",
+    "dev:ai": "services/kronos-api/.venv/bin/python services/kronos-api/main.py",
     "build": "turbo run build",
     "test": "turbo run test",
     "lint": "turbo run lint",

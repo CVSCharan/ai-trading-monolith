@@ -99,3 +99,11 @@ def predict(req: PredictRequest):
         "coneWidthPct": round(cone_width_pct, 3),
         "bias": bias,
     }
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    host = os.getenv("KRONOS_HOST", "127.0.0.1")
+    port = int(os.getenv("KRONOS_PORT", "8002"))
+    uvicorn.run(app, host=host, port=port)
