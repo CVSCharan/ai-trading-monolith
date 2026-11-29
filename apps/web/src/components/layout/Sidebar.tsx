@@ -16,6 +16,7 @@ import {
   UserCircle2,
   X,
 } from 'lucide-react';
+import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/utils';
@@ -117,47 +118,69 @@ export function Sidebar({
         </button>
       </div>
 
-      <nav className="mt-3 space-y-4 flex-1 overflow-y-auto thin-scrollbar pr-0.5">
-        {NAV_GROUPS.map((group) => (
-          <div key={group.title} className="space-y-1">
-            {!collapsed && (
-              <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                {group.title}
-              </div>
-            )}
-            {group.items.map(({ to, label, icon: Icon, demoAllowed }) => {
-              const active = to === '/' ? location.pathname === '/' : location.pathname.startsWith(to);
-              const locked = isDemo && !demoAllowed;
-              return (
-                <Link
-                  key={to}
-                  to={locked ? '#' : to}
-                  onClick={(e) => {
-                    if (locked) {
-                      e.preventDefault();
-                    } else {
-                      onCloseMobile();
-                    }
-                  }}
-                  title={locked ? `${label} — SUPER_ADMIN only` : label}
-                  className={cn(
-                    'flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors border',
-                    locked
-                      ? 'text-slate-400 opacity-75 cursor-not-allowed border-transparent'
-                      : active
-                      ? 'bg-emerald-500/15 text-emerald-300 font-medium border-emerald-500/30 shadow-sm'
-                      : 'text-slate-300 hover:bg-slate-800/70 hover:text-white border-transparent',
-                  )}
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  {!collapsed && <span className="flex-1 truncate">{label}</span>}
-                  {!collapsed && locked && <Lock className="h-3 w-3 text-slate-400" />}
-                </Link>
-              );
-            })}
-          </div>
-        ))}
-      </nav>
+      <TooltipPrimitive.Provider delayDuration={150}>
+        <nav className="mt-3 space-y-4 flex-1 overflow-y-auto thin-scrollbar pr-0.5">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.title} className="space-y-1">
+              {!collapsed && (
+                <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  {group.title}
+                </div>
+              )}
+              {group.items.map(({ to, label, icon: Icon, demoAllowed }) => {
+                const active = to === '/' ? location.pathname === '/' : location.pathname.startsWith(to);
+                const locked = isDemo && !demoAllowed;
+                const linkEl = (
+                  <Link
+                    key={to}
+                    to={locked ? '#' : to}
+                    onClick={(e) => {
+                      if (locked) {
+                        e.preventDefault();
+                      } else {
+                        onCloseMobile();
+                      }
+                    }}
+                    aria-label={collapsed ? label : undefined}
+                    className={cn(
+                      'flex items-center rounded-xl py-2 text-sm transition-colors border',
+                      collapsed ? 'justify-center px-2' : 'gap-3 px-3',
+                      locked
+                        ? 'text-slate-400 opacity-75 cursor-not-allowed border-transparent'
+                        : active
+                        ? 'bg-emerald-500/15 text-emerald-300 font-medium border-emerald-500/30 shadow-sm'
+                        : 'text-slate-300 hover:bg-slate-800/70 hover:text-white border-transparent',
+                    )}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {!collapsed && <span className="flex-1 truncate">{label}</span>}
+                    {!collapsed && locked && <Lock className="h-3 w-3 text-slate-400" />}
+                  </Link>
+                );
+
+                if (!collapsed) return linkEl;
+
+                return (
+                  <TooltipPrimitive.Root key={to}>
+                    <TooltipPrimitive.Trigger asChild>{linkEl}</TooltipPrimitive.Trigger>
+                    <TooltipPrimitive.Portal>
+                      <TooltipPrimitive.Content
+                        side="right"
+                        sideOffset={10}
+                        className="z-50 flex items-center gap-1.5 rounded-lg border border-slate-700/85 bg-slate-900/95 px-2.5 py-1.5 text-xs font-medium text-slate-100 shadow-xl backdrop-blur-md animate-in fade-in-0 zoom-in-95"
+                      >
+                        <span>{label}</span>
+                        {locked && <Lock className="h-3 w-3 text-amber-400" />}
+                        <TooltipPrimitive.Arrow className="fill-slate-800" />
+                      </TooltipPrimitive.Content>
+                    </TooltipPrimitive.Portal>
+                  </TooltipPrimitive.Root>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+      </TooltipPrimitive.Provider>
     </aside>
   );
 
