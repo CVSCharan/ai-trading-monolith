@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { AuthGuard } from './components/AuthGuard';
 import { AppShell } from './components/layout/AppShell';
+import { InitialLoader } from './components/ui/InitialLoader';
 import { SkeletonMetricCard, SkeletonTable } from './components/ui/skeleton';
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
@@ -41,7 +42,7 @@ function PageSuspenseFallback() {
 export function App() {
   return (
     <AuthProvider>
-      <Suspense fallback={<PageSuspenseFallback />}>
+      <Suspense fallback={<InitialLoader message="Loading terminal interface..." />}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />

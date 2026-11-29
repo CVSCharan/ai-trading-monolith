@@ -23,45 +23,100 @@
         display: flex;
         align-items: center;
         justify-content: center;
+        padding: 16px;
         background-color: #020617;
+        background-image: radial-gradient(rgba(30, 41, 59, 0.55) 1px, transparent 1px);
+        background-size: 24px 24px;
+        position: relative;
+        overflow: hidden;
+      }
+      .app-preloader::before {
+        content: "";
+        position: absolute;
+        width: 480px;
+        height: 480px;
+        border-radius: 9999px;
+        background: radial-gradient(circle, rgba(16, 185, 129, 0.09) 0%, rgba(14, 165, 233, 0.06) 45%, transparent 70%);
+        pointer-events: none;
       }
       .app-preloader-card {
+        position: relative;
         width: 100%;
-        max-width: 360px;
-        margin: 16px;
-        padding: 32px 24px;
-        background: rgba(15, 23, 42, 0.7);
-        border: 1px solid rgba(51, 65, 85, 0.7);
+        max-width: 384px;
+        padding: 32px;
+        background: rgba(15, 23, 42, 0.72);
+        border: 1px solid rgba(30, 41, 59, 0.85);
         border-radius: 16px;
+        backdrop-filter: blur(20px);
         text-align: center;
-        box-shadow: 0 0 50px -10px rgba(14, 165, 233, 0.15);
+        box-shadow: 0 0 60px -15px rgba(14, 165, 233, 0.16);
+      }
+      .app-preloader-logo-wrap {
+        width: 64px;
+        height: 64px;
+        margin: 0 auto 20px;
+        border-radius: 16px;
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid rgba(51, 65, 85, 0.8);
+        padding: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
       }
       .app-preloader-logo {
-        width: 56px;
-        height: 56px;
-        margin: 0 auto 16px;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
         display: block;
         animation: pulseLogo 2s ease-in-out infinite;
       }
+      .app-preloader-dot {
+        position: absolute;
+        top: -4px;
+        right: -4px;
+        width: 12px;
+        height: 12px;
+        border-radius: 9999px;
+        background: #10b981;
+        box-shadow: 0 0 0 3px #020617;
+      }
+      .app-preloader-brand {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        margin-bottom: 6px;
+      }
       .app-preloader-title {
-        font-size: 16px;
+        font-size: 18px;
         font-weight: 700;
-        letter-spacing: 0.15em;
+        letter-spacing: 0.14em;
         text-transform: uppercase;
-        color: #ffffff;
-        margin: 0 0 4px;
+        color: #f8fafc;
+        margin: 0;
+      }
+      .app-preloader-badge {
+        font-size: 9px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        color: #34d399;
+        background: rgba(16, 185, 129, 0.12);
+        border: 1px solid rgba(16, 185, 129, 0.3);
+        border-radius: 6px;
+        padding: 2px 6px;
       }
       .app-preloader-sub {
         font-size: 11px;
-        letter-spacing: 0.08em;
+        letter-spacing: 0.06em;
         text-transform: uppercase;
         color: #94a3b8;
-        margin: 0 0 20px;
+        margin: 0 0 22px;
       }
       .app-preloader-bar {
         height: 5px;
         width: 100%;
-        background: rgba(30, 41, 59, 0.8);
+        background: rgba(30, 41, 59, 0.85);
         border-radius: 9999px;
         overflow: hidden;
         position: relative;
@@ -70,9 +125,29 @@
         position: absolute;
         top: 0;
         bottom: 0;
-        background: linear-gradient(90deg, #0ea5e9, #6366f1, #10b981);
+        background: linear-gradient(90deg, #0ea5e9, #10b981);
         border-radius: 9999px;
         animation: preloaderSlide 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      }
+      .app-preloader-status {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 8px;
+        font-size: 11px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        color: #94a3b8;
+      }
+      .app-preloader-footer {
+        margin-top: 20px;
+        padding-top: 12px;
+        border-top: 1px solid rgba(30, 41, 59, 0.7);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 10px;
+        letter-spacing: 0.06em;
+        color: #64748b;
       }
       @keyframes pulseLogo {
         0%, 100% { opacity: 1; transform: scale(1); }
@@ -87,13 +162,27 @@
   </head>
   <body class="bg-slate-950 text-slate-100 antialiased">
     <div id="root">
-      <div class="app-preloader">
+      <div class="app-preloader" role="status" aria-label="Loading AI Trader">
         <div class="app-preloader-card">
-          <img src="/logo.svg" alt="AI Trader Logo" class="app-preloader-logo" />
-          <h1 class="app-preloader-title">AI Trader</h1>
-          <p class="app-preloader-sub">Quantitative Options &amp; Algo Terminal</p>
+          <div class="app-preloader-logo-wrap">
+            <img src="/logo.svg" alt="AI Trader Logo" class="app-preloader-logo" />
+            <span class="app-preloader-dot"></span>
+          </div>
+          <div class="app-preloader-brand">
+            <h1 class="app-preloader-title">AI Trader</h1>
+            <span class="app-preloader-badge">QUANT</span>
+          </div>
+          <p class="app-preloader-sub">Options &amp; Multi-Broker Terminal</p>
           <div class="app-preloader-bar">
             <div class="app-preloader-shimmer"></div>
+          </div>
+          <div class="app-preloader-status">
+            <span>Bootstrapping workspace…</span>
+            <span>INIT</span>
+          </div>
+          <div class="app-preloader-footer">
+            <span>NSE · BSE · MCX</span>
+            <span>AES-256 GCM</span>
           </div>
         </div>
       </div>
