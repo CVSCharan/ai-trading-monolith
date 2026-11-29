@@ -38,8 +38,8 @@ class PredictRequest(BaseModel):
 def load_model() -> None:
     global predictor
     try:
-        import torch
-        from kronos import KronosPredictor  # type: ignore
+        import torch  # type: ignore[import-not-found]
+        from kronos import KronosPredictor  # type: ignore[import-not-found]
 
         device = "mps" if torch.backends.mps.is_available() else ("cuda" if torch.cuda.is_available() else "cpu")
         predictor = KronosPredictor.from_pretrained(MODEL_ID, device=device)
