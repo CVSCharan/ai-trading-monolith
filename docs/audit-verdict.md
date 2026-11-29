@@ -1,8 +1,8 @@
 # Final Project Audit Verdict & Roadmap (`ai-trading-monolith`)
 
 > **Date:** 2026-11-29  
-> **Baseline:** `main` (`6848236`+)  
-> **Verification:** `bun run lint` (5/5 packages, 0 errors) · `bun run typecheck` (7/7 tasks) · `bun test` (122 pass, 0 fail, 649 assertions across 33 files, UTC & `America/New_York` verified) · `bun run build` (5/5 packages)
+> **Baseline:** `main` (`2d6bff8`+)  
+> **Verification:** `bun run lint` (5/5 packages, 0 errors) · `bun run typecheck` (7/7 tasks) · `bun test` (122 pass, 0 fail, 652 assertions across 33 files, UTC & `America/New_York` verified) · `bun run build` (5/5 packages) · `services/kronos-api` Python 3.11 `.venv` verified
 
 ---
 
@@ -33,9 +33,9 @@ The platform adheres to institutional fintech engineering and SEBI/NSE Circular 
   - Pure, deterministic strategy core with zero external dependencies and host-timezone-independent IST arithmetic.
   - Parameterized Drizzle ORM queries (no SQL injection vectors), Better Auth + TOTP 2FA, AES-256-GCM encrypted broker secrets, and immutable append-only `audit_logs`.
 - **Remaining Optional / Phase 2 Enhancements (Non-Blocking):**
-  1. **Runtime Wiring for `GAP-16` & `GAP-17`:** `calculatePositionSize()` (`StreamingATR`) and `runWalkForwardAnalysis()` are implemented and unit-tested in `packages/strategy-core`, but are not yet wired into `apps/engine` live/paper order sizing or exposed as a Walk-Forward tab in `apps/web` Backtest UI.
-  2. **Browser E2E Suite (`GAP-07`):** Backend/API smoke and engine integration tests are comprehensive (119 tests), while automated Playwright browser E2E tests remain a future addition.
-  3. **Optional n8n Sidecar:** Connect n8n via HMAC-signed webhooks for WhatsApp/Slack/Gmail delivery of `08:30 IST` Pre-Market Briefs and `15:35 IST` EOD Scorecards (see [docs/n8n-and-next-phases-plan.md](./n8n-and-next-phases-plan.md)).
+  1. **Engine-Side Kronos AI Confluence & Kaggle Fine-Tuning:** `KRONOS_API_URL` is wired for Market Pulse (`GET /api/ai/forecast`), while Kaggle `T4 × 2` NSE training (`scripts/backfill-nse-candles.ts` + `services/kronos-api/kaggle_finetune_nse.py`) and engine-side entry filtering await Upstox KYC approval.
+  2. **Browser E2E Suite (`GAP-07`):** Backend/API smoke and engine integration tests cover 122 tests across 33 files; automated Playwright browser E2E tests remain an optional addition.
+  3. **Optional n8n / News Brief Webhook Fan-Out:** `apps/engine` (`AlertingService`) sends webhooks to `ALERT_WEBHOOK_URL` / Telegram; `apps/api` (`news-scheduler.ts`) can optionally forward `08:30` / `15:35` briefs to `ALERT_WEBHOOK_URL` (see [docs/n8n-and-next-phases-plan.md](./n8n-and-next-phases-plan.md)).
 
 ---
 

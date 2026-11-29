@@ -1,6 +1,6 @@
 # 🗃️ Kanban Board — AI Trader
 
-> Updated: 2026-11-28 IST  
+> Updated: 2026-11-29 IST  
 > Columns: **TODO** · **IN PROGRESS** · **REVIEW/BLOCKED** · **DONE**
 
 ---
@@ -15,6 +15,12 @@
 
 | Ticket | Title | Completed |
 |--------|-------|-----------|
+| NSE-ROUTE-001 | Live `EQUITY_CASH` (`NSE` vs `NFO`) routing + `StreamingATR` dynamic lot sizing (`GAP-16`) | 2026-11-29 |
+| WF-UI-001 | Walk-Forward OOS validation API (`POST /api/backtest/walk-forward`) & Backtest UI card (`GAP-17`) | 2026-11-29 |
+| KRONOS-001 | Fail-open Kronos AI forecast bridge (`/api/ai/forecast`), Python 3.11 sidecar (`bun run dev:ai`) & Kaggle `T4 × 2` script | 2026-11-29 |
+| SCANNER-001 | NSE/BSE Equity, Penny (`₹1–₹150`), Smallcap & New Listings Scanner (`/api/market/scanner`) + Upstox paginated backfill | 2026-11-29 |
+| FUT-POS-001 | Futures (`FUT`) contract resolution & positional `NRML`/`CNC` overnight holding support | 2026-11-29 |
+| PORT-001 | Groww/Upstox Holdings, Margins & Positions endpoints + Dashboard Portfolio Analytics (`/api/trades/analytics`) | 2026-11-29 |
 | CI-001 | Root ESLint + TypeScript ESLint configuration (`.eslintrc.cjs`) & code-lint fixes | 2026-11-29 |
 | PROD-001 | Production Docker Compose (`docker-compose.prod.yml`) & `preflight-check.ts` validator | 2026-11-29 |
 | ALERTS-001 | Real-time price alert evaluation engine (`AlertEvaluatorService`) & user-scoped WS dispatches | 2026-11-29 |
