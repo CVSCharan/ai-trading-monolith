@@ -312,32 +312,76 @@ export const passkeyRoutes = new Elysia({ prefix: '/api/auth/passkey' })
     return { ok: true };
   })
 
-  // ── Generate Authentication Options (Discoverable Passkey Sign-In) ─────────
-  .post('/authenticate/options', async ({ request }) => {
-    const { rpID } = getRpConfig(request);
-    const ua = request.headers.get('user-agent');
-    const userVerification: 'required' | 'preferred' = isMobileUserAgent(ua) ? 'required' : 'preferred';
+  // ── Generate Authentication Options (Discoverable or Email-Targeted) ─────
+  .post(
+    '/authenticate/options',
+    async ({ request, body }) => {
+      const { rpID } = getRpConfig(request);
+      const ua = request.headers.get('user-agent');
+      const userVerification: 'required' | 'preferred' = isMobileUserAgent(ua) ? 'required' : 'preferred';
 
-    const options = await generateAuthenticationOptions({
-      rpID,
-      allowCredentials: [],
-      userVerification,
-    });
+      const email = body?.email?.trim().toLowerCase();
+      let allowCredentials: Array<{ id: string; transports?: AuthenticatorTransport[] }> = [];
+      let hasPasskey = false;
+      let userExists = false;
 
-    const challengeToken = crypto.randomUUID();
-    await db.insert(verification).values({
-      id: crypto.randomUUID(),
-      identifier: `passkey_auth:${challengeToken}`,
-      value: JSON.stringify({
-        challenge: options.challenge,
-        userVerification,
+      if (email) {
+        const [targetUser] = await db
+          .select({ id: user.id })
+          .from(user)
+          .where(eq(user.email, email))
+          .limit(1);
+
+        if (targetUser) {
+          userExists = true;
+          const userPasskeys = await db
+            .select({
+              credentialId: passkey.credentialId,
+              transports: passkey.transports,
+            })
+            .from(passkey)
+            .where(eq(passkey.userId, targetUser.id));
+
+          if (userPasskeys.length > 0) {
+            hasPasskey = true;
+            allowCredentials = userPasskeys.map((p) => ({
+              id: p.credentialId,
+              transports: p.transports
+                ? (p.transports.split(',').filter(Boolean) as AuthenticatorTransport[])
+                : undefined,
+            }));
+          }
+        }
+      }
+
+      const options = await generateAuthenticationOptions({
         rpID,
-      }),
-      expiresAt: new Date(Date.now() + CHALLENGE_TTL_MS),
-    });
+        allowCredentials,
+        userVerification,
+      });
 
-    return { options, challengeToken };
-  })
+      const challengeToken = crypto.randomUUID();
+      await db.insert(verification).values({
+        id: crypto.randomUUID(),
+        identifier: `passkey_auth:${challengeToken}`,
+        value: JSON.stringify({
+          challenge: options.challenge,
+          userVerification,
+          rpID,
+        }),
+        expiresAt: new Date(Date.now() + CHALLENGE_TTL_MS),
+      });
+
+      return { options, challengeToken, hasPasskey, userExists };
+    },
+    {
+      body: t.Optional(
+        t.Object({
+          email: t.Optional(t.String()),
+        }),
+      ),
+    },
+  )
 
   // ── Verify Passkey Assertion & Issue Better Auth Session Cookie ────────────
   .post(

@@ -194,17 +194,37 @@ export async function registerDevicePasskey(opts?: {
   }
 }
 
+export async function getPasskeyAuthOptions(opts?: {
+  email?: string;
+}): Promise<{
+  options: Record<string, unknown>;
+  challengeToken: string;
+  hasPasskey: boolean;
+  userExists: boolean;
+}> {
+  return await fetchJson('/api/auth/passkey/authenticate/options', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: opts?.email }),
+  });
+}
+
 export async function authenticateWithPasskey(opts?: {
+  email?: string;
+  options?: Record<string, unknown>;
+  challengeToken?: string;
   mediation?: CredentialMediationRequirement;
   signal?: AbortSignal;
 }): Promise<{ ok: true; user: { id: string; email: string; name: string } }> {
-  const { options, challengeToken } = await fetchJson<{
-    options: Record<string, unknown>;
-    challengeToken: string;
-  }>('/api/auth/passkey/authenticate/options', {
-    method: 'POST',
-    credentials: 'include',
-  });
+  let options = opts?.options;
+  let challengeToken = opts?.challengeToken;
+
+  if (!options || !challengeToken) {
+    const res = await getPasskeyAuthOptions({ email: opts?.email });
+    options = res.options;
+    challengeToken = res.challengeToken;
+  }
 
   const publicKey = parseRequestOptions(options);
   const credential = (await navigator.credentials.get({
