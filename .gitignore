@@ -59,3 +59,5 @@ coverage/
 
 # Historical market datasets (Kaggle / Upstox backfill CSVs)
 data/
+.venv/
+services/kronos-api/.venv/
