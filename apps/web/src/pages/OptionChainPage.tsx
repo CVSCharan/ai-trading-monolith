@@ -58,39 +58,51 @@ export function OptionChainPage() {
   const pcr = totalCallOi > 0 ? totalPutOi / totalCallOi : 0;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight text-white flex items-center gap-2">
-            <Layers className="h-6 w-6 text-violet-400" />
+          <h2 className="text-xl font-semibold tracking-tight text-white flex items-center gap-2">
+            <Layers className="h-5 w-5 text-sky-400" />
             Option Chain
           </h2>
-          <p className="text-sm text-slate-400">
-            Live OI, IV, Delta &amp; PCR powered by Upstox Analytics Token (no Static IP needed)
+          <p className="text-xs text-slate-400">
+            Live OI, IV, Delta &amp; PCR powered by Upstox Analytics Token
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Select
-            value={instrumentKey}
-            onChange={(e) => setInstrumentKey(e.target.value)}
-            className="w-auto text-xs"
-          >
-            {UNDERLYINGS.map((u) => (
-              <option key={u.key} value={u.key}>
-                {u.label}
-              </option>
-            ))}
-          </Select>
+        <div className="flex flex-wrap items-end gap-2.5 rounded-xl border border-slate-800/85 bg-slate-900/60 p-2.5">
+          <div>
+            <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-slate-400">
+              Underlying
+            </label>
+            <Select
+              aria-label="Underlying index"
+              value={instrumentKey}
+              onChange={(e) => setInstrumentKey(e.target.value)}
+              className="h-8 w-36 text-xs"
+            >
+              {UNDERLYINGS.map((u) => (
+                <option key={u.key} value={u.key}>
+                  {u.label}
+                </option>
+              ))}
+            </Select>
+          </div>
 
-          <Input
-            type="date"
-            value={expiryDate}
-            onChange={(e) => setExpiryDate(e.target.value)}
-            className="w-auto text-xs"
-          />
+          <div>
+            <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-slate-400">
+              Expiry
+            </label>
+            <Input
+              type="date"
+              aria-label="Expiry date"
+              value={expiryDate}
+              onChange={(e) => setExpiryDate(e.target.value)}
+              className="h-8 w-36 text-xs"
+            />
+          </div>
 
-          <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
+          <Button variant="outline" size="sm" className="h-8" onClick={() => void refetch()} disabled={isFetching}>
             <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} />
             Refresh
           </Button>

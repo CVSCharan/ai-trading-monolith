@@ -190,38 +190,60 @@ export function PaperTradingPage() {
             <CardTitle>Quick Paper Order (Any Stock / Index / Option)</CardTitle>
             <CardDescription>Place unlimited virtual trades anytime without risking real capital</CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <SymbolSearchInput
-              value={symbol}
-              onChange={(sym, hit) => {
-                setSymbol(sym);
-                if (hit) {
-                  setInstrumentKey(hit.instrumentKey);
-                  if (hit.lotSize > 1) setQuantity(hit.lotSize);
-                  void fetchLiveQuote(hit.instrumentKey);
-                }
-              }}
-              placeholder="Search any NSE stock/option…"
-            />
-            <Select value={side} onChange={(e) => setSide(e.target.value as 'BUY' | 'SELL')}>
-              <option value="BUY">BUY (Long)</option>
-              <option value="SELL">SELL (Short)</option>
-            </Select>
-            <Input
-              type="number"
-              min={1}
-              value={quantity}
-              onChange={(e) => setQuantity(Number(e.target.value))}
-              placeholder="Qty"
-            />
-            <Input
-              type="number"
-              step="0.05"
-              min={0.05}
-              value={price}
-              onChange={(e) => setPrice(Number(e.target.value))}
-              placeholder="Price (₹)"
-            />
+          <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 items-end">
+            <div>
+              <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                Instrument
+              </label>
+              <SymbolSearchInput
+                value={symbol}
+                onChange={(sym, hit) => {
+                  setSymbol(sym);
+                  if (hit) {
+                    setInstrumentKey(hit.instrumentKey);
+                    if (hit.lotSize > 1) setQuantity(hit.lotSize);
+                    void fetchLiveQuote(hit.instrumentKey);
+                  }
+                }}
+                placeholder="Search any NSE stock/option…"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                Side
+              </label>
+              <Select aria-label="Order side" value={side} onChange={(e) => setSide(e.target.value as 'BUY' | 'SELL')}>
+                <option value="BUY">BUY (Long)</option>
+                <option value="SELL">SELL (Short)</option>
+              </Select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                Quantity
+              </label>
+              <Input
+                type="number"
+                aria-label="Order quantity"
+                min={1}
+                value={quantity}
+                onChange={(e) => setQuantity(Number(e.target.value))}
+                placeholder="Qty"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                Price (₹)
+              </label>
+              <Input
+                type="number"
+                aria-label="Order price"
+                step="0.05"
+                min={0.05}
+                value={price}
+                onChange={(e) => setPrice(Number(e.target.value))}
+                placeholder="Price (₹)"
+              />
+            </div>
             <div className="flex gap-2">
               <Button
                 variant="outline"

@@ -59,9 +59,8 @@ export function LoginPage() {
         <div className="w-full max-w-sm">
           {/* Brand header */}
           <div className="mb-6 text-center">
-            <div className="relative inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900/90 border border-slate-700/80 p-2.5 mb-3.5 shadow-inner">
+            <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900/90 border border-slate-700/80 p-2.5 mb-3.5 shadow-inner">
               <img src="/logo.svg" alt="AI Trader" className="h-full w-full object-contain drop-shadow" />
-              <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-slate-950" />
             </div>
             <div className="flex items-center justify-center gap-2">
               <h1 className="text-xl font-bold tracking-widest uppercase text-slate-50">AI Trader</h1>

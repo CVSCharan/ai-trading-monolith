@@ -45,10 +45,6 @@ export function InitialLoader({ message }: InitialLoaderProps) {
           {/* Logo container */}
           <div className="relative h-16 w-16 rounded-2xl bg-slate-900/90 border border-slate-700/80 p-2.5 shadow-inner flex items-center justify-center">
             <img src="/logo.svg" alt="AI Trader Logo" className="h-full w-full object-contain drop-shadow" />
-            <span className="absolute -top-1 -right-1 flex h-3 w-3">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500 ring-2 ring-slate-950" />
-            </span>
           </div>
         </div>
 

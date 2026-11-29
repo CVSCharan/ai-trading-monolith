@@ -160,30 +160,48 @@ export function BacktestResultsPage() {
         <CardHeader>
           <CardTitle>Run Historical Simulation</CardTitle>
         </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-4">
-          <Select
-            value={effectiveStrategyId}
-            onChange={(e) => setStrategyId(e.target.value)}
-          >
-            {strategies.length === 0 && <option value="">No strategies saved</option>}
-            {strategies.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.underlyingSymbol} · {s.timeframe})
-              </option>
-            ))}
-          </Select>
+        <CardContent className="grid gap-4 md:grid-cols-4 items-end">
+          <div>
+            <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-slate-400">
+              Strategy
+            </label>
+            <Select
+              aria-label="Backtest strategy"
+              value={effectiveStrategyId}
+              onChange={(e) => setStrategyId(e.target.value)}
+            >
+              {strategies.length === 0 && <option value="">No strategies saved</option>}
+              {strategies.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({s.underlyingSymbol} · {s.timeframe})
+                </option>
+              ))}
+            </Select>
+          </div>
 
-          <Input
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-          />
+          <div>
+            <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-slate-400">
+              Start Date
+            </label>
+            <Input
+              type="date"
+              aria-label="Start date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+            />
+          </div>
 
-          <Input
-            type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-          />
+          <div>
+            <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-slate-400">
+              End Date
+            </label>
+            <Input
+              type="date"
+              aria-label="End date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+            />
+          </div>
 
           <div className="flex gap-2">
             <Button

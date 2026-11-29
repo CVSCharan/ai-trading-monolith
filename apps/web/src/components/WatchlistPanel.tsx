@@ -200,12 +200,12 @@ export function WatchlistPanel() {
         {error && <QueryErrorState error={error} onRetry={() => void refetch()} title={items.length ? 'Showing the last loaded watchlist' : 'Watchlist is unavailable'} />}
         {showAlertForm && !isDemo && (
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/70 p-3">
-            <Select value={alertSymbol} onChange={(e) => setAlertSymbol(e.target.value)} className="w-auto h-8 text-xs">
+            <Select aria-label="Alert symbol" value={alertSymbol} onChange={(e) => setAlertSymbol(e.target.value)} className="w-32 h-8 text-xs">
               {Array.from(new Set(['NIFTY', 'BANKNIFTY', ...items.map((i) => i.symbol)])).map((s) => (
                 <option key={s} value={s}>{s}</option>
               ))}
             </Select>
-            <Select value={alertCond} onChange={(e) => setAlertCond(e.target.value as 'ABOVE' | 'BELOW')} className="w-auto h-8 text-xs">
+            <Select aria-label="Alert condition" value={alertCond} onChange={(e) => setAlertCond(e.target.value as 'ABOVE' | 'BELOW')} className="w-36 h-8 text-xs">
               <option value="ABOVE">Crosses Above</option>
               <option value="BELOW">Crosses Below</option>
             </Select>

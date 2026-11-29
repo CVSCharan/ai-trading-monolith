@@ -182,39 +182,53 @@ export function MarketPulsePage() {
         </Card>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Select
-          value={symbolFilter}
-          onChange={(e) => setSymbolFilter(e.target.value)}
-          className="w-auto text-xs"
-        >
-          <option value="ALL">All Symbols</option>
-          {pinnedSymbols.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </Select>
+      <Card className="border-slate-800/85 bg-slate-900/60">
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0 py-3 px-4 border-b border-slate-800/70">
+          <div className="flex items-center gap-2">
+            <Newspaper className="h-4 w-4 text-sky-400" />
+            <CardTitle className="text-sm font-semibold text-white">Market News Feed</CardTitle>
+            <Badge variant="outline" className="font-mono text-[10px]">
+              {items.length}
+            </Badge>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              aria-label="Filter by symbol"
+              value={symbolFilter}
+              onChange={(e) => setSymbolFilter(e.target.value)}
+              className="h-8 w-36 text-xs"
+            >
+              <option value="ALL">All Symbols</option>
+              {pinnedSymbols.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </Select>
 
-        <Select
-          value={sentimentFilter}
-          onChange={(e) => setSentimentFilter(e.target.value)}
-          className="w-auto text-xs"
-        >
-          <option value="ALL">All Sentiment</option>
-          <option value="BULLISH">Bullish</option>
-          <option value="BEARISH">Bearish</option>
-          <option value="NEUTRAL">Neutral</option>
-        </Select>
+            <Select
+              aria-label="Filter by sentiment"
+              value={sentimentFilter}
+              onChange={(e) => setSentimentFilter(e.target.value)}
+              className="h-8 w-36 text-xs"
+            >
+              <option value="ALL">All Sentiment</option>
+              <option value="BULLISH">Bullish</option>
+              <option value="BEARISH">Bearish</option>
+              <option value="NEUTRAL">Neutral</option>
+            </Select>
 
-        <Button
-          variant={watchlistOnly ? 'primary' : 'outline'}
-          size="sm"
-          onClick={() => setWatchlistOnly((v) => !v)}
-        >
-          {watchlistOnly ? 'Watchlist + Macro Only' : 'Showing All Market News'}
-        </Button>
-      </div>
+            <Button
+              variant={watchlistOnly ? 'primary' : 'outline'}
+              size="sm"
+              className="h-8 text-xs"
+              onClick={() => setWatchlistOnly((v) => !v)}
+            >
+              {watchlistOnly ? 'Watchlist + Macro' : 'All Market News'}
+            </Button>
+          </div>
+        </CardHeader>
+      </Card>
 
       {isNewsLoading ? (
         <SkeletonTable rows={5} cols={3} />

@@ -204,9 +204,12 @@ export function BotControlPage() {
             <CardDescription>Select a 9/21 EMA strategy and launch or stop the automated paper bot</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap items-end gap-3">
-            <div className="min-w-[260px] flex-1">
-              <label className="mb-1.5 block text-xs text-slate-400">Strategy</label>
+            <div className="w-full sm:w-80">
+              <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                Strategy
+              </label>
               <Select
+                aria-label="Bot strategy"
                 value={activeStrategyValue}
                 onChange={(e) => setSelectedStrategyId(e.target.value)}
               >
