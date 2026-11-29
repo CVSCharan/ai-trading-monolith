@@ -46,6 +46,7 @@
 | `docs/audit-verdict.md` | Authoritative final audit scorecard & status |
 | `docs/trader-platform-roadmap.md` | Authoritative trader ecosystem roadmap |
 | `docs/kronos-ai-pipeline.md` | Authoritative Kronos AI + NSE ML real-cash pipeline spec |
+| `docs/complete-platform-flow.md` | Authoritative end-to-end platform & sidecar flow + audit |
 
 ### Git Workflow
 - Single repo, conventional commits
