@@ -27,6 +27,13 @@
    - `audit_logs` is `INSERT`-only (enforced via DB permissions and trigger) for NSE Circular INSP77559 compliance.
 4. **Disarm-First Emergency Kill Switch:**
    - Cancels pending orders and submits bounded marketable limit exits (`EMERGENCY_LIMIT_BUFFER_PCT`), usable via UI, API, or out-of-band CLI.
+5. **Engine Heartbeat Watchdog & Circuit Breaker (`apps/api/src/services/engine-watchdog.ts`):**
+   - API server continuously monitors `engine_health.last_check` on a 5-second cadence.
+   - **Degraded Threshold (15s):** If heartbeats lag past 15s, engine is flagged `DEGRADED` and UI alerts the operator.
+   - **Offline / Dead-Man Switch (35s):** If no heartbeat is received within 35s, the **Automated Circuit Breaker TRIPS**.
+   - **Protection:** All live order placement (`/api/live/enable`) and paper order placement (`/api/paper/order`) are rejected with `503 Service Unavailable` (`ENGINE_CIRCUIT_BREAKER_ACTIVE`).
+   - **Real-Time UI Circuit Breaker:** Broadcasts `engine_status` event over WebSocket to all active frontend sessions. The web terminal displays a prominent top warning banner and disables order submission buttons.
+   - **Emergency Exits Preserved:** Emergency stop (`/api/live/emergency-stop`) is never blocked by the circuit breaker, allowing square-off commands to remain queued.
 
 ---
 

@@ -17,6 +17,7 @@ import { createRateLimitPlugin } from '../middleware/rate-limit-middleware';
 import { logAuditEvent } from '../middleware/audit-middleware';
 import { decrypt, getMasterKey } from '../utils/encryption';
 import { logger } from '../logger';
+import { engineWatchdog } from '../services/engine-watchdog';
 
 const EmergencyStopSchema = z.object({
   reason: z.string().min(1).max(255).default('Manual emergency stop'),
@@ -114,6 +115,14 @@ export const liveTradingRoutes = new Elysia({ prefix: '/api/live' })
   .post('/enable', async ({ body, userId, userRole, set }) => {
     if (!requireAuth(userId, set)) return { error: 'Unauthorized' };
     if (!requireRole(userRole, 'SUPER_ADMIN', set)) return { error: 'Forbidden: SUPER_ADMIN only' };
+
+    if (engineWatchdog.getState().circuitBreakerActive) {
+      set.status = 503;
+      return {
+        error: 'Trading Engine is offline. Automated circuit breaker prevents enabling live trading.',
+        code: 'ENGINE_CIRCUIT_BREAKER_ACTIVE',
+      };
+    }
 
     const parsed = z
       .object({

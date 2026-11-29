@@ -11,6 +11,7 @@ import {
 } from '../db/schema';
 import { authPlugin, requireAuth, requireRole } from '../middleware/auth-middleware';
 import { logAuditEvent } from '../middleware/audit-middleware';
+import { engineWatchdog } from '../services/engine-watchdog';
 
 const PaperOrderSchema = z.object({
   symbol: z.string().trim().min(1).max(100).transform((s) => s.toUpperCase()),
@@ -158,6 +159,14 @@ export const paperTradingRoutes = new Elysia({ prefix: '/api/paper' })
   .post('/order', async ({ body, userId, userRole, set }) => {
     if (!requireAuth(userId, set)) return { error: 'Unauthorized' };
     if (!requireRole(userRole, 'SUPER_ADMIN', set)) return { error: 'Forbidden: SUPER_ADMIN only' };
+
+    if (engineWatchdog.getState().circuitBreakerActive) {
+      set.status = 503;
+      return {
+        error: 'Trading Engine is offline. Automated circuit breaker prevents paper order placement.',
+        code: 'ENGINE_CIRCUIT_BREAKER_ACTIVE',
+      };
+    }
 
     const parsed = PaperOrderSchema.safeParse(body);
     if (!parsed.success) {

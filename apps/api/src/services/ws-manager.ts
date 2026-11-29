@@ -14,6 +14,7 @@ const VALID_CHANNELS = new Set([
   'price_alerts',
   'orders',
   'positions',
+  'engine_status',
 ]);
 
 const PRIVATE_CHANNELS = new Set([

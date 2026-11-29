@@ -16,10 +16,12 @@ import { calculateLegCosts, calculatePositionSize, DEFAULT_COST_CONFIG } from '@
 import { toast } from '../components/ui/use-toast';
 import { fetchJson } from '../lib/api';
 import { useWebSocket } from '../hooks/useWebSocket';
+import { useEngineCircuitBreaker } from '../hooks/useEngineCircuitBreaker';
 
 export function PaperTradingPage() {
   const qc = useQueryClient();
   const { connected, events } = useWebSocket(['ticks', 'signals', 'paper_updates']);
+  const { circuitBreakerActive } = useEngineCircuitBreaker();
 
   const [symbol, setSymbol] = useState('RELIANCE');
   const [instrumentKey, setInstrumentKey] = useState('NSE_EQ|INE002A01018');
@@ -260,10 +262,11 @@ export function PaperTradingPage() {
                 variant="primary"
                 className="flex-1"
                 onClick={() => placeOrderMutation.mutate()}
-                disabled={placeOrderMutation.isPending || !symbol || quantity <= 0 || price <= 0}
+                disabled={placeOrderMutation.isPending || circuitBreakerActive || !symbol || quantity <= 0 || price <= 0}
+                title={circuitBreakerActive ? 'Trading engine is offline. Order submission is blocked.' : undefined}
               >
                 <Send className="h-4 w-4" />
-                Place Paper Order
+                {circuitBreakerActive ? 'Engine Offline' : 'Place Paper Order'}
               </Button>
             </div>
 

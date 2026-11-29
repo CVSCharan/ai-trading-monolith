@@ -3,6 +3,7 @@ import { Bot, ChevronDown, LogOut, Menu, Settings, UserCircle2 } from 'lucide-re
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useWebSocket } from '../../hooks/useWebSocket';
+import { useEngineCircuitBreaker } from '../../hooks/useEngineCircuitBreaker';
 import { Badge } from '../ui/badge';
 import {
   DropdownMenu,
@@ -48,6 +49,11 @@ export function Header({
   const navigate = useNavigate();
   const { user, isDemo, logout } = useAuth();
   const { events } = useWebSocket(['ticks']);
+  const {
+    isOffline: isEngineOffline,
+    isDegraded: isEngineDegraded,
+    isHealthy: isEngineHealthy,
+  } = useEngineCircuitBreaker();
   const latestTick = events.find((e) => e.channel === 'ticks')?.data as
     | { instrumentKey?: string; ltp?: number }
     | undefined;
@@ -91,6 +97,25 @@ export function Header({
             }`}
           />
           <span>{isHealthLoading ? 'Checking API' : healthError ? 'API Unavailable' : health?.status === 'ok' ? 'API Online' : 'API Degraded'}</span>
+        </div>
+
+        <div className="hidden md:flex items-center gap-1.5 rounded-full border border-slate-800 bg-slate-950/70 px-2.5 py-1 text-[11px] text-slate-400">
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${
+              isEngineHealthy
+                ? 'bg-emerald-400'
+                : isEngineDegraded
+                  ? 'bg-amber-400'
+                  : 'bg-rose-400 animate-pulse'
+            }`}
+          />
+          <span className={isEngineOffline ? 'text-rose-300 font-medium' : ''}>
+            {isEngineHealthy
+              ? 'Engine Active'
+              : isEngineDegraded
+                ? 'Engine Lagging'
+                : 'Engine Offline'}
+          </span>
         </div>
       </div>
 

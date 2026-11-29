@@ -15,6 +15,7 @@ import { createRateLimitPlugin } from './middleware/rate-limit-middleware';
 import { wsManager, wsPlugin } from './services/ws-manager';
 import { startBacktestWorker, stopBacktestWorker } from './services/backtest-runner';
 import { startNewsScheduler, stopNewsScheduler } from './services/news-scheduler';
+import { engineWatchdog } from './services/engine-watchdog';
 import { userRoutes } from './routes/user';
 import { strategyRoutes } from './routes/strategy';
 import { backtestRoutes } from './routes/backtest';
@@ -119,10 +120,12 @@ if (process.env['SEED_ON_START'] === 'true') {
 void wsManager.startPostgresBridge();
 startBacktestWorker();
 startNewsScheduler();
+engineWatchdog.start();
 
 // Graceful shutdown
 async function shutdown(signal: string) {
   logger.info({ signal }, 'Shutting down API server...');
+  engineWatchdog.stop();
   stopBacktestWorker();
   stopNewsScheduler();
   app.stop();
