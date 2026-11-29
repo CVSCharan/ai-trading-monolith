@@ -29,6 +29,7 @@ import { Label } from '../components/ui/label';
 import { Select } from '../components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { ZeroToTraderCurriculum } from '../components/ZeroToTraderCurriculum';
+import { NomenclatureGlossary } from '../components/NomenclatureGlossary';
 
 export function TradingAcademyPage() {
   const [activeTab, setActiveTab] = useState('curriculum');
@@ -144,10 +145,18 @@ export function TradingAcademyPage() {
             <Scale className="h-3.5 w-3.5 text-rose-400" />
             5. Regulatory Invariants
           </TabsTrigger>
+          <TabsTrigger value="glossary" className="gap-2">
+            <BookOpen className="h-3.5 w-3.5 text-sky-400" />
+            6. Nomenclature &amp; IDs
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="curriculum" className="space-y-6">
           <ZeroToTraderCurriculum />
+        </TabsContent>
+
+        <TabsContent value="glossary" className="space-y-6">
+          <NomenclatureGlossary />
         </TabsContent>
 
         {/* =========================================================================
