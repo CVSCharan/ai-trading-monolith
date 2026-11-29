@@ -262,14 +262,23 @@ export function DashboardPage() {
 
       <div className="grid gap-5 xl:grid-cols-12">
         <Card className="xl:col-span-7">
-          <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
+          <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-3">
             <div>
               <CardTitle>Open Positions ({mode.toUpperCase()})</CardTitle>
               <CardDescription>Active NIFTY/BANKNIFTY options contracts</CardDescription>
             </div>
-            <Link to="/trade-auditor" className="text-xs font-medium text-sky-400 hover:text-sky-300">
-              Open Trade Auditor →
-            </Link>
+            <div className="flex items-center gap-2.5">
+              {positions.length > 0 && (
+                <Badge variant="outline" className="font-mono tabular-nums text-[11px]">
+                  Exposure: {capital > 0
+                    ? `${((positions.reduce((s, p) => s + Number(p.entryPrice ?? 0) * Number(p.quantity ?? 0), 0) / capital) * 100).toFixed(1)}%`
+                    : '—'}
+                </Badge>
+              )}
+              <Link to="/trade-auditor" className="text-xs font-medium text-sky-400 hover:text-sky-300">
+                Open Trade Auditor →
+              </Link>
+            </div>
           </CardHeader>
           <CardContent>
             {positions.length === 0 ? (

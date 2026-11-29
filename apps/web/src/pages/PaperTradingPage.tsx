@@ -12,6 +12,7 @@ import { Select } from '../components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { Skeleton, SkeletonTable } from '../components/ui/skeleton';
 import { QueryErrorState } from '../components/ui/query-feedback';
+import { calculateLegCosts, calculatePositionSize, DEFAULT_COST_CONFIG } from '@groww-trading/strategy-core';
 import { toast } from '../components/ui/use-toast';
 import { fetchJson } from '../lib/api';
 import { useWebSocket } from '../hooks/useWebSocket';
@@ -25,6 +26,8 @@ export function PaperTradingPage() {
   const [side, setSide] = useState<'BUY' | 'SELL'>('BUY');
   const [quantity, setQuantity] = useState(10);
   const [price, setPrice] = useState(2950);
+  const [stopLoss, setStopLoss] = useState<string>('');
+  const [targetPrice, setTargetPrice] = useState<string>('');
   const [marketOpen, setMarketOpen] = useState<boolean | null>(null);
   const [feedback, setFeedback] = useState<{ variant: 'success' | 'danger' | 'info'; text: string } | null>(null);
 
@@ -263,6 +266,124 @@ export function PaperTradingPage() {
                 Place Paper Order
               </Button>
             </div>
+
+            {(() => {
+              const capitalBase = Number(portfolio?.totalValue ?? portfolio?.cashBalance ?? 1_000_000);
+              const parsedSl = stopLoss ? Number(stopLoss) : NaN;
+              const parsedTarget = targetPrice ? Number(targetPrice) : NaN;
+              const slPoints = Number.isFinite(parsedSl) && parsedSl > 0 ? Math.abs(price - parsedSl) : price * 0.015;
+              const sizing = calculatePositionSize({
+                capital: capitalBase,
+                perTradeRiskPct: 1,
+                lotSize: 1,
+                stopLossPoints: slPoints,
+                maxLots: 1000,
+                maxCapitalAllocationPct: 25,
+                estimatedPremium: price,
+              });
+              const positionValue = price * quantity;
+              const capitalPct = capitalBase > 0 ? (positionValue / capitalBase) * 100 : 0;
+              const riskAtSl = slPoints * quantity;
+              const riskPct = capitalBase > 0 ? (riskAtSl / capitalBase) * 100 : 0;
+              const rewardPoints = Number.isFinite(parsedTarget) && parsedTarget > 0 ? Math.abs(parsedTarget - price) : 0;
+              const rrRatio = slPoints > 0 && rewardPoints > 0 ? rewardPoints / slPoints : null;
+              const estCharges =
+                calculateLegCosts(DEFAULT_COST_CONFIG, price, quantity, side).total +
+                calculateLegCosts(DEFAULT_COST_CONFIG, price, quantity, side === 'BUY' ? 'SELL' : 'BUY').total;
+
+              return (
+                <div className="sm:col-span-2 lg:col-span-5 mt-1 rounded-xl border border-slate-800/85 bg-slate-950/65 p-3.5 space-y-3">
+                  <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div className="flex flex-wrap items-end gap-2.5">
+                      <div>
+                        <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-slate-400">
+                          Stop Loss (₹)
+                        </label>
+                        <Input
+                          type="number"
+                          step="0.05"
+                          value={stopLoss}
+                          onChange={(e) => setStopLoss(e.target.value)}
+                          placeholder={(side === 'BUY' ? price * 0.985 : price * 1.015).toFixed(2)}
+                          className="h-8 w-32 font-mono text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-slate-400">
+                          Target (₹)
+                        </label>
+                        <Input
+                          type="number"
+                          step="0.05"
+                          value={targetPrice}
+                          onChange={(e) => setTargetPrice(e.target.value)}
+                          placeholder={(side === 'BUY' ? price * 1.03 : price * 0.97).toFixed(2)}
+                          className="h-8 w-32 font-mono text-xs"
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs"
+                        onClick={() => {
+                          const risk = Number.isFinite(parsedSl) && parsedSl > 0 ? Math.abs(price - parsedSl) : price * 0.015;
+                          const slVal = side === 'BUY' ? Math.max(0.05, price - risk) : price + risk;
+                          const tgtVal = side === 'BUY' ? price + risk * 2 : Math.max(0.05, price - risk * 2);
+                          setStopLoss(slVal.toFixed(2));
+                          setTargetPrice(tgtVal.toFixed(2));
+                        }}
+                      >
+                        Auto 1:2 R:R
+                      </Button>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 text-xs border-sky-500/40 text-sky-300 hover:bg-sky-500/10"
+                      onClick={() => setQuantity(Math.max(1, sizing.quantity))}
+                    >
+                      Use 1% Risk Qty ({sizing.quantity})
+                    </Button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs font-mono tabular-nums">
+                    <div className="rounded-lg border border-slate-800/80 bg-slate-900/60 px-2.5 py-2">
+                      <div className="font-sans text-[10px] text-slate-400">Position Value</div>
+                      <div className="mt-0.5 text-slate-100">
+                        ₹{positionValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}{' '}
+                        <span className="text-slate-400">({capitalPct.toFixed(1)}%)</span>
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-slate-800/80 bg-slate-900/60 px-2.5 py-2">
+                      <div className="font-sans text-[10px] text-slate-400">Risk at SL</div>
+                      <div className={`mt-0.5 ${riskPct > 1.5 ? 'text-rose-400' : 'text-amber-300'}`}>
+                        -₹{riskAtSl.toLocaleString('en-IN', { maximumFractionDigits: 0 })} ({riskPct.toFixed(2)}%)
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-slate-800/80 bg-slate-900/60 px-2.5 py-2">
+                      <div className="font-sans text-[10px] text-slate-400">Reward : Risk</div>
+                      <div
+                        className={`mt-0.5 ${
+                          rrRatio === null
+                            ? 'text-slate-400'
+                            : rrRatio >= 1.5
+                              ? 'text-emerald-400'
+                              : 'text-rose-400'
+                        }`}
+                      >
+                        {rrRatio === null ? 'Set Target' : `1 : ${rrRatio.toFixed(2)}`}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-slate-800/80 bg-slate-900/60 px-2.5 py-2">
+                      <div className="font-sans text-[10px] text-slate-400">Est. Round-Trip Fees</div>
+                      <div className="mt-0.5 text-slate-300">₹{estCharges.toFixed(2)}</div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </CardContent>
         </Card>
       </RoleGuard>

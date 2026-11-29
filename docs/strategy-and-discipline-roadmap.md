@@ -27,7 +27,18 @@
 | --- | --- | --- | --- |
 | **Phase 1** | **Mindset & EOD Profit Lock Guardrails** | `COMPLETED` | `dailyProfitTargetPct`, `profitLockFloorPct`, `maxTradesPerDay`, `consecutiveLossCooldownMins` across `shared`, `api`, `engine`, and `SettingsPage` |
 | **Phase 2** | **Indicator Library & Custom Rule Builder** | `COMPLETED` | `VWAP`, `RSI(14)`, `ADX(14)`, `SuperTrend` in `packages/strategy-core`; `RuleSpec` Regime & 3-Stage Runner Evaluator + builder UI in `StrategyBuilderPage` |
-| **Phase 3** | **Accuracy & Rule-Adherence Analytics** | `PLANNED` | `MFE` / `MAE` tracking, `Payoff Ratio`, and automated `Rule Adherence %` scoring in `TradeAuditorPage` & `TradeJournalCard` |
+| **Phase 3** | **Accuracy, Risk & Rule-Adherence** | `IN_PROGRESS` | Pre-Trade Risk & Position Size Calculator (`PaperTradingPage`), Portfolio Heat Gauge (`DashboardPage`), `MFE`/`MAE` & `Rule Adherence %` |
+
+---
+
+## Risk Management & Portfolio Heat Specification
+
+1. **Pre-Trade Risk Strip (`PaperTradingPage` & `LiveTradingPage`):**
+   - Uses `calculatePositionSize()` (`packages/strategy-core`) with user `perTradeRiskPct` (default `1%`) and Stop-Loss distance to compute **Suggested Qty**, **Max ₹ Risk at SL**, **% Capital Allocated**, **Risk:Reward Ratio**, and **Est. Round-Trip Charges** (`cost-calculator.ts`).
+2. **Portfolio Heat & Exposure Gauge (`DashboardPage` & Engine):**
+   - Tracks total open exposure / risk across active positions vs available capital (`maxPortfolioHeatPct` target `<= 5%`).
+3. **Post-Trade R-Multiple & Rule Adherence (`TradeAuditorPage`):**
+   - Evaluates each closed trade in `R` multiples (`Net P&L / Initial Risk`) alongside `MFE`/`MAE` and rule compliance.
 
 ---
 
