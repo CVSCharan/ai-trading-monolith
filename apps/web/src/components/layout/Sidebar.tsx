@@ -3,10 +3,11 @@ import {
   BarChart3,
   BookOpen,
   Bot,
+  ChevronLeft,
+  ChevronRight,
   Layers,
   LineChart,
   Lock,
-  Menu,
   Newspaper,
   ScrollText,
   Settings,
@@ -80,7 +81,12 @@ export function Sidebar({
         collapsed ? 'w-16 p-2.5' : 'w-60 p-3.5',
       )}
     >
-      <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-slate-800/70">
+      <div
+        className={cn(
+          'flex gap-2 pb-3.5 border-b border-slate-800/70',
+          collapsed ? 'flex-col items-center' : 'items-center justify-between',
+        )}
+      >
         <Link to="/" onClick={onCloseMobile} className="flex items-center gap-2.5 min-w-0 overflow-hidden">
           <img src="/logo.svg" alt="AI Trader" className="h-8 w-8 shrink-0 rounded-lg" />
           {!collapsed && (
@@ -94,10 +100,11 @@ export function Sidebar({
         <button
           type="button"
           onClick={onToggleCollapse}
-          aria-label="Toggle sidebar"
-          className="hidden lg:inline-flex rounded-lg p-1.5 text-slate-400 hover:bg-slate-800/80 hover:text-white transition-colors"
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          className="hidden lg:inline-flex shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800/80 hover:text-white transition-colors"
         >
-          <Menu className="h-4 w-4" />
+          {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
         </button>
 
         <button
