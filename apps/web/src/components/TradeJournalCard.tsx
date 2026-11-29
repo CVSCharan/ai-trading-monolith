@@ -29,6 +29,9 @@ export function TradeJournalCard({
   const [setupTag, setSetupTag] = useState('9_21_EMA');
   const [emotionTag, setEmotionTag] = useState('CALM');
   const [followedRules, setFollowedRules] = useState(true);
+  const [entryWindowCheck, setEntryWindowCheck] = useState(true);
+  const [stopLossCheck, setStopLossCheck] = useState(true);
+  const [regimeAlignedCheck, setRegimeAlignedCheck] = useState(true);
   const [rating, setRating] = useState(4);
   const [notes, setNotes] = useState('');
   const [savedNotice, setSavedNotice] = useState(false);
@@ -87,6 +90,16 @@ export function TradeJournalCard({
               <CheckCircle2 className="h-3 w-3" /> Saved
             </Badge>
           )}
+          <Badge
+            variant={
+              [entryWindowCheck, stopLossCheck, regimeAlignedCheck].filter(Boolean).length === 3
+                ? 'success'
+                : 'warning'
+            }
+            className="font-mono text-[11px]"
+          >
+            Discipline {Math.round(([entryWindowCheck, stopLossCheck, regimeAlignedCheck].filter(Boolean).length / 3) * 100)}%
+          </Badge>
         </div>
         <CardDescription>
           Record setup quality, mindset, and rule adherence to eliminate emotional leaks
@@ -136,6 +149,48 @@ export function TradeJournalCard({
               <option value="2">2 — Sloppy</option>
               <option value="1">1 — Avoidable Mistake</option>
             </Select>
+          </label>
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-3 rounded-lg border border-slate-800/80 bg-slate-950/50 p-3 text-xs">
+          <label className="flex items-center gap-2 text-slate-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={entryWindowCheck}
+              onChange={(e) => {
+                const v = e.target.checked;
+                setEntryWindowCheck(v);
+                setFollowedRules(v && stopLossCheck && regimeAlignedCheck);
+              }}
+              className="rounded border-slate-700 bg-slate-900 text-emerald-500"
+            />
+            Entry Window Followed
+          </label>
+          <label className="flex items-center gap-2 text-slate-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={stopLossCheck}
+              onChange={(e) => {
+                const v = e.target.checked;
+                setStopLossCheck(v);
+                setFollowedRules(entryWindowCheck && v && regimeAlignedCheck);
+              }}
+              className="rounded border-slate-700 bg-slate-900 text-emerald-500"
+            />
+            Stop-Loss Respected
+          </label>
+          <label className="flex items-center gap-2 text-slate-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={regimeAlignedCheck}
+              onChange={(e) => {
+                const v = e.target.checked;
+                setRegimeAlignedCheck(v);
+                setFollowedRules(entryWindowCheck && stopLossCheck && v);
+              }}
+              className="rounded border-slate-700 bg-slate-900 text-emerald-500"
+            />
+            Regime Aligned (No Chop)
           </label>
         </div>
 

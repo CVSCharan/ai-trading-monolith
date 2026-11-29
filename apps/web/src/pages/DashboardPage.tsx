@@ -6,6 +6,7 @@ import { PortfolioBar } from '../components/PortfolioBar';
 import { SignalFeed, type SignalFeedItem } from '../components/SignalFeed';
 import { WatchlistPanel } from '../components/WatchlistPanel';
 import { MarketSessionsDashboardCard } from '../components/MarketSessionClocks';
+import { MarketRegimeCard } from '../components/MarketRegimeCard';
 import { Badge } from '../components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
@@ -257,6 +258,8 @@ export function DashboardPage() {
           </CardHeader>
         </Card>
       )}
+
+      <MarketRegimeCard />
 
       <MarketSessionsDashboardCard />
 

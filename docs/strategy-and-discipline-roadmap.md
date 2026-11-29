@@ -27,7 +27,7 @@
 | --- | --- | --- | --- |
 | **Phase 1** | **Mindset & EOD Profit Lock Guardrails** | `COMPLETED` | `dailyProfitTargetPct`, `profitLockFloorPct`, `maxTradesPerDay`, `consecutiveLossCooldownMins` across `shared`, `api`, `engine`, and `SettingsPage` |
 | **Phase 2** | **Indicator Library & Custom Rule Builder** | `COMPLETED` | `VWAP`, `RSI(14)`, `ADX(14)`, `SuperTrend` in `packages/strategy-core`; `RuleSpec` Regime & 3-Stage Runner Evaluator + builder UI in `StrategyBuilderPage` |
-| **Phase 3** | **Accuracy, Risk & Rule-Adherence** | `IN_PROGRESS` | Pre-Trade Risk & Position Size Calculator (`PaperTradingPage`), Portfolio Heat Gauge (`DashboardPage`), `MFE`/`MAE` & `Rule Adherence %` |
+| **Phase 3** | **Accuracy, Risk & Rule-Adherence** | `COMPLETED` | Pre-Trade Risk & Size Calculator (`PaperTradingPage`), Portfolio Exposure (`DashboardPage`), `RuleSpec` Backtest wiring, `R-Multiple` & Rule Adherence % (`TradeAuditorPage` / `TradeJournalCard`), and Live Market Regime Widget (`/api/market/regime`) |
 
 ---
 

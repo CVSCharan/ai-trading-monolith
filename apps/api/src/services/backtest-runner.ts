@@ -151,7 +151,8 @@ async function processNextQueuedBacktest(): Promise<void> {
       configSnapshot: strategyConfig,
     };
 
-    const result = runBacktest(btConfig, spotCandles, mappedInstruments);
+    const ruleSpec = (strategy.riskParams as { ruleSpec?: Parameters<typeof runBacktest>[5] } | null)?.ruleSpec;
+    const result = runBacktest(btConfig, spotCandles, mappedInstruments, undefined, undefined, ruleSpec);
 
     if (result.trades.length > 0) {
       await db.insert(backtestTrades).values(

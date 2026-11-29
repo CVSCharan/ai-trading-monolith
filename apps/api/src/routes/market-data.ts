@@ -1,6 +1,7 @@
 import { Elysia, t } from 'elysia';
 import { and, asc, desc, eq, gte, lte } from 'drizzle-orm';
 import { UpstoxClient, getMarketStatuses } from '@groww-trading/shared';
+import { DEFAULT_RULE_SPEC, evaluateRuleSetup, type CandleResampled } from '@groww-trading/strategy-core';
 import { config } from '../config';
 import { db } from '../db';
 import { candles1m, candlesResampled, instruments } from '../db/schema';
@@ -235,4 +236,80 @@ export const marketDataRoutes = new Elysia({ prefix: '/api/market' })
         limit: t.Optional(t.String()),
       }),
     },
-  );
+  )
+  .get('/regime', async ({ userId, set }) => {
+    if (!requireAuth(userId, set)) return { error: 'Unauthorized' };
+
+    const targets = ['NIFTY', 'BANKNIFTY'];
+    const regimes = await Promise.all(
+      targets.map(async (symbol) => {
+        const [inst] = await db
+          .select()
+          .from(instruments)
+          .where(eq(instruments.symbol, symbol))
+          .limit(1);
+
+        if (!inst) {
+          return {
+            symbol,
+            timeframe: '15m',
+            available: false,
+            regime: 'CHOP_NO_TRADE' as const,
+            bias: 'NEUTRAL' as const,
+            adx: null,
+            vwap: null,
+            rsi: null,
+            superTrendDir: null,
+            confluenceScore: 0,
+            maxScore: 0,
+            reasons: ['Instrument not synced yet'],
+          };
+        }
+
+        const rows = await db
+          .select()
+          .from(candlesResampled)
+          .where(and(eq(candlesResampled.instrumentId, inst.id), eq(candlesResampled.timeframe, '15m')))
+          .orderBy(desc(candlesResampled.barTime))
+          .limit(60);
+
+        if (rows.length < 30) {
+          return {
+            symbol,
+            timeframe: '15m',
+            available: false,
+            regime: 'CHOP_NO_TRADE' as const,
+            bias: 'NEUTRAL' as const,
+            adx: null,
+            vwap: null,
+            rsi: null,
+            superTrendDir: null,
+            confluenceScore: 0,
+            maxScore: 0,
+            reasons: [`Need >= 30 15m candles (currently ${rows.length})`],
+          };
+        }
+
+        const chronological: CandleResampled[] = [...rows].reverse().map((r) => ({
+          instrumentId: r.instrumentId,
+          timeframe: r.timeframe,
+          barTime: r.barTime,
+          open: Number(r.open),
+          high: Number(r.high),
+          low: Number(r.low),
+          close: Number(r.close),
+          volume: Number(r.volume ?? 0),
+        }));
+
+        const evalRes = evaluateRuleSetup(chronological, DEFAULT_RULE_SPEC);
+        return {
+          symbol,
+          timeframe: '15m',
+          available: true,
+          ...evalRes,
+        };
+      })
+    );
+
+    return { regimes };
+  });

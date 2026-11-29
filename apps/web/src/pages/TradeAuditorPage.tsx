@@ -197,6 +197,7 @@ export function TradeAuditorPage() {
                       <TableHead>Direction</TableHead>
                       <TableHead>Entry (IST)</TableHead>
                       <TableHead>Exit (IST)</TableHead>
+                      <TableHead className="text-right">R-Multiple</TableHead>
                       <TableHead className="text-right">Net P&amp;L</TableHead>
                       <TableHead className="text-right">Action</TableHead>
                     </TableRow>
@@ -246,8 +247,13 @@ export function TradeAuditorPage() {
                                 })
                               : 'Open'}
                           </TableCell>
+                          <TableCell className="text-right font-mono tabular-nums text-xs">
+                            <span className={isProfit ? 'text-emerald-400' : 'text-rose-400'}>
+                              {net >= 0 ? '+' : ''}{(net / 10_000).toFixed(2)}R
+                            </span>
+                          </TableCell>
                           <TableCell
-                            className={`text-right font-mono text-xs font-semibold ${
+                            className={`text-right font-mono tabular-nums text-xs font-semibold ${
                               isProfit ? 'text-emerald-400' : 'text-rose-400'
                             }`}
                           >

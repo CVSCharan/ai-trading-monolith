@@ -9,6 +9,7 @@ import {
   Signal,
 } from '../types';
 import { StreamingSignalGenerator } from '../signals/generator';
+import { evaluateRuleSetup, type RuleSpec } from '../signals/rule-engine';
 import { buildInstrumentIndex, getLotSize } from '../execution/instrument-resolver';
 import {
   calculateTradePnL,
@@ -60,7 +61,8 @@ export function runBacktest(
   spotCandles: CandleResampled[],
   instruments: Instrument[],
   optionPriceLookup?: OptionPriceLookup,
-  costConfigs: CostConfig[] = HISTORICAL_COST_CONFIGS
+  costConfigs: CostConfig[] = HISTORICAL_COST_CONFIGS,
+  ruleSpec?: RuleSpec
 ): BacktestResult {
   // Pre-build O(1) instrument index (S2-007)
   buildInstrumentIndex(instruments);
@@ -80,7 +82,13 @@ export function runBacktest(
     (a, b) => a.barTime.getTime() - b.barTime.getTime()
   );
 
+  const candleWindow: CandleResampled[] = [];
+
   for (const bar of sortedCandles) {
+    if (ruleSpec) {
+      candleWindow.push(bar);
+      if (candleWindow.length > 60) candleWindow.shift();
+    }
     const barSignals: Signal[] = generator.processBar(bar, null);
 
     for (const sig of barSignals) {
@@ -138,6 +146,15 @@ export function runBacktest(
 
         openPos = null;
       } else if (!isExit && !openPos) {
+        if (ruleSpec) {
+          const evalRes = evaluateRuleSetup(candleWindow, ruleSpec);
+          const aligned =
+            (sig.signalType === 'BUY' && evalRes.bias === 'BULLISH') ||
+            (sig.signalType === 'SELL' && evalRes.bias === 'BEARISH');
+          if (evalRes.regime === 'CHOP_NO_TRADE' || !aligned) {
+            continue;
+          }
+        }
         const lotSize = getLotSize(
           instruments,
           strategyConfig.underlyingSymbol,
