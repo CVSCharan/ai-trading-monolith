@@ -10,6 +10,7 @@ import { config } from '../config';
 export class LeaderLockService {
   private client: postgres.Sql | null = null;
   private hasLock = false;
+  private aborted = false;
   private logger: Logger;
 
   constructor(logger: Logger) {
@@ -42,7 +43,7 @@ export class LeaderLockService {
 
     const lockKey = config.leaderLock.key;
 
-    while (true) {
+    while (!this.aborted) {
       try {
         const result = await this.client`SELECT pg_try_advisory_lock(${lockKey}) AS acquired`;
         const acquired = Boolean(result[0]?.['acquired']);
@@ -78,6 +79,13 @@ export class LeaderLockService {
         await new Promise((resolve) => setTimeout(resolve, 3000));
       }
     }
+
+    return false;
+  }
+
+  abort(): void {
+    this.aborted = true;
+    void this.cleanup();
   }
 
   /**

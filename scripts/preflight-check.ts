@@ -39,10 +39,10 @@ results.push({
 });
 
 // 3. Master Encryption Key (64 hex chars = 32 bytes AES-256-GCM)
-const masterKey = env['MASTER_ENCRYPTION_KEY'] ?? '';
+const masterKey = env['ENCRYPTION_MASTER_KEY'] ?? env['MASTER_ENCRYPTION_KEY'] ?? '';
 const validHex64 = /^[a-fA-F0-9]{64}$/.test(masterKey);
 results.push({
-  name: 'MASTER_ENCRYPTION_KEY',
+  name: 'ENCRYPTION_MASTER_KEY',
   ok: validHex64,
   severity: 'ERROR',
   detail: validHex64

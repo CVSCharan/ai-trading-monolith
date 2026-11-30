@@ -29,6 +29,7 @@ const WATCHDOG_POLL_INTERVAL_MS = 5_000; // 5 seconds
 class EngineWatchdog {
   private timer: NodeJS.Timeout | null = null;
   private lastStatus: EngineOperationalStatus = 'OFFLINE';
+  private lastBroadcastAt = 0;
   private currentState: EngineWatchdogState = {
     status: 'OFFLINE',
     hostId: null,
@@ -128,8 +129,11 @@ class EngineWatchdog {
         this.lastStatus = status;
       }
 
-      // Broadcast heartbeat state over WebSocket channel 'engine_status'
-      wsManager.broadcast('engine_status', this.currentState);
+      // Broadcast on state transition or every 30s heartbeat interval to minimize WS chatter
+      if (statusChanged || now - this.lastBroadcastAt >= 30_000) {
+        this.lastBroadcastAt = now;
+        wsManager.broadcast('engine_status', this.currentState);
+      }
 
       return this.currentState;
     } catch (err) {
