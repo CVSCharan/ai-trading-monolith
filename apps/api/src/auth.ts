@@ -30,7 +30,7 @@ export const auth = betterAuth({
   advanced: {
     defaultCookieAttributes: {
       httpOnly: true,
-      sameSite: 'lax',
+      sameSite: config.nodeEnv === 'production' ? 'none' : 'lax',
       secure: config.nodeEnv === 'production',
     },
   },
@@ -58,7 +58,13 @@ export const auth = betterAuth({
 
   baseURL: config.betterAuthUrl,
   secret: config.betterAuthSecret,
-  trustedOrigins: [config.frontendUrl, config.betterAuthUrl, 'http://localhost:4173'],
+  trustedOrigins: [
+    config.frontendUrl,
+    config.betterAuthUrl,
+    'https://*.vercel.app',
+    'http://localhost:4173',
+    'http://localhost:5173',
+  ],
 });
 
 export const hasRole = (user: { role?: string }, role: string) => {
