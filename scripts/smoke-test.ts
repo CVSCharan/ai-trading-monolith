@@ -90,4 +90,8 @@ await assertStep('GET /api/auth/sessions, /api/audit, /api/engine/health, /api/u
   if (!prof.ok) throw new Error(`/api/user/profile failed: ${prof.status}`);
   const sessJson = (await sess.json()) as { maxSessions?: number };
   if (sessJson.maxSessions !== 3) throw new Error(`Expected maxSessions=3, got ${sessJson.maxSessions}`);
+  const engJson = (await eng.json()) as { status?: string; circuitBreakerActive?: boolean };
+  if (!engJson.status || typeof engJson.circuitBreakerActive !== 'boolean') {
+    throw new Error(`Invalid engine health response: ${JSON.stringify(engJson)}`);
+  }
 });

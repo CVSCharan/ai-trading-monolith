@@ -85,6 +85,17 @@ results.push({
       : 'No external Telegram/Webhook configured — alerts log to stdout only',
 });
 
+// 7. Single-Leader Mutual Exclusion (Disaster Prevention)
+const leaderLockEnabled = env['ENABLE_LEADER_LOCK'] !== 'false';
+results.push({
+  name: 'ENABLE_LEADER_LOCK',
+  ok: true,
+  severity: leaderLockEnabled ? 'INFO' : 'WARN',
+  detail: leaderLockEnabled
+    ? 'Single-leader PostgreSQL advisory lock enabled (prevents split-brain execution)'
+    : 'Disabled via config — only safe in single-process local dev environments',
+});
+
 console.log('\n=== AI Trader Production Pre-Flight Check ===\n');
 let hasErrors = false;
 for (const r of results) {

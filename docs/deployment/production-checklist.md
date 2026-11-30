@@ -11,12 +11,17 @@
 - `BETTER_AUTH_URL` — Deployed `apps/api` URL
 - `BETTER_AUTH_SECRET` — 32+ char random secret
 - `ENCRYPTION_MASTER_KEY` — 64 hex chars (32 bytes AES-256-GCM key for encrypting broker TOTP & operator 2FA secrets)
+- `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` — Distributed sliding-window rate limiter
+- `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` / `ALERT_WEBHOOK_URL` — Out-of-band critical alert notifications
 - `GROWW_TOTP_TOKEN` / `GROWW_TOTP_SECRET`
 - `UPSTOX_ANALYTICS_TOKEN` (optional 1-year read-only market data & option chain)
 - `ENABLE_LIVE_TRADING=false` (keep `false` until all Pre-Live gates pass)
 
 ### `apps/engine` (Dedicated VPS with Static IP)
 - Same `DATABASE_URL`, `ENCRYPTION_MASTER_KEY`, `GROWW_*`, `UPSTOX_*`, `ACTIVE_DATA_BROKER`, `ACTIVE_EXECUTION_BROKER`
+- `ENABLE_LEADER_LOCK=true` — Acquires PostgreSQL session advisory lock (`0x41495452`) to prevent split-brain multi-master execution
+- `LEADER_LOCK_STANDBY_MODE=false` — Fail-fast termination on duplicate container startup (`true` for hot standby)
+- `RECONCILE_ON_START=true` — Mandatory broker truth reconciliation before opening feeds or accepting commands
 - `EMERGENCY_LIMIT_BUFFER_PCT=1` (Bounded price protection percentage for emergency limit order square-offs; default 1%)
 - `GROWW_ALGO_NAME=AI_TRADER_921_EMA` (Algo identifier header required under NSE INSP77559)
 - `UPSTOX_ALGO_NAME=AI_TRADER_921_EMA` (X-Algo-Name header for Upstox API v3 orders)
@@ -42,10 +47,18 @@ Under the NSE regulatory framework for API-based algorithmic trading by tech-sav
 
 ---
 
-## 4. Smoke Test
+## 4. Pre-Flight Check & Smoke Test
 
+### A. Pre-Flight Environment Validator
+Run prior to starting containers or deploying:
+```bash
+bun run scripts/preflight-check.ts
+```
+Validates `DATABASE_URL`, 64-hex `ENCRYPTION_MASTER_KEY`, Better Auth secret entropy, Redis rate-limiting config, and single-leader mutual exclusion flags.
+
+### B. Post-Deployment Smoke Test
 Run against staging or production after deployment:
-
 ```bash
 API_URL=https://api.example.com ENGINE_URL=https://engine.example.com bun run scripts/smoke-test.ts
 ```
+Verifies API `/health`, Engine `/health` and `/ready`, unauthenticated route blocks, demo role isolation, engine heartbeat watchdog response, and session concurrency enforcement.
