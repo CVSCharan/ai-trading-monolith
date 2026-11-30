@@ -1,0 +1,9 @@
+# Exclude non-Vercel services, local python venvs, docs, and secrets
+services/
+docs/
+.env
+.env.*
+!.env.example
+*.log
+.turbo/
+node_modules/
