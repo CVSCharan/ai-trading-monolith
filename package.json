@@ -10,6 +10,8 @@
     "dev": "turbo run dev",
     "dev:ai": "services/kronos-api/.venv/bin/python services/kronos-api/main.py",
     "build": "turbo run build",
+    "build:web": "turbo run build --filter=@groww-trading/web",
+    "build:api": "turbo run build --filter=@groww-trading/api",
     "test": "turbo run test",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",

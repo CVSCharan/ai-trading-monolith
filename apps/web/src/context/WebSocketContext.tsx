@@ -27,8 +27,27 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
 
     function connect() {
       if (cancelled) return;
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const url = `${protocol}//${window.location.host}/api/market/ws`;
+      let wsBase = '';
+      const customWsUrl = import.meta.env.VITE_WS_URL;
+      const customApiUrl = import.meta.env.VITE_API_URL;
+
+      if (customWsUrl) {
+        wsBase = customWsUrl.replace(/\/+$/, '');
+      } else if (customApiUrl) {
+        try {
+          const parsed = new URL(customApiUrl, window.location.href);
+          const proto = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
+          wsBase = `${proto}//${parsed.host}`;
+        } catch {
+          const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+          wsBase = `${protocol}//${window.location.host}`;
+        }
+      } else {
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        wsBase = `${protocol}//${window.location.host}`;
+      }
+
+      const url = `${wsBase}/api/market/ws`;
       const ws = new WebSocket(url);
       wsRef.current = ws;
 

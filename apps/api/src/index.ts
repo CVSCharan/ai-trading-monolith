@@ -64,7 +64,23 @@ const app = new Elysia()
       requestId,
     };
   })
-  .use(cors({ origin: config.frontendUrl, credentials: true }))
+  .use(
+    cors({
+      origin: (request) => {
+        const origin = request.headers.get('origin');
+        if (!origin) return true;
+        if (origin === config.frontendUrl || origin === 'http://localhost:5173' || origin === 'http://localhost:4173') {
+          return true;
+        }
+        // Allow Vercel preview & production deployments
+        if (origin.endsWith('.vercel.app')) {
+          return true;
+        }
+        return false;
+      },
+      credentials: true,
+    }),
+  )
   .use(jwt({ name: 'auth', secret: config.betterAuthSecret }))
   .use(swagger({ path: '/api-docs' }))
   .use(createRateLimitPlugin({ name: 'api-global', maxRequests: 100, windowMs: 60_000 }))

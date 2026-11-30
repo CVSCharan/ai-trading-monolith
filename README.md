@@ -24,6 +24,7 @@ ai-trading-monolith/
 
 - [Algo Trading Guide](docs/guides/algo-trading-guide.md) — Comprehensive backtest to live bot guide
 - [Production Deployment & Pre-Live Checklist](docs/deployment/production-checklist.md) — Pre-live gates & NSE regulatory checklist
+- [Vercel Deployment & Hybrid Topology Guide](docs/deployment/vercel-deployment.md) — Edge UI deployment, static-IP engine separation & CORS/cookie runbook
 - [Architectural Decision Records](docs/decisions.md) — Authoritative ADRs (Monorepo, Static-IP split, Dual-broker routing, Audit triggers, Strategy Verification)
 - [System Architecture](docs/architecture.md) — Monorepo services, data flow, static-IP execution engine, and database models
 - [Complete Platform & Sidecar Flow](docs/complete-platform-flow.md) — End-to-end daily workflow, sidecar usage matrix, and flow audit
