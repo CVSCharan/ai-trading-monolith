@@ -1,7 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import pino from 'pino';
-import { LeaderLockService } from '../src/services/leader-lock';
-import { config } from '../src/config';
+
+process.env.DATABASE_URL ??= 'postgresql://test:test@localhost:5432/test';
+process.env.JWT_SECRET ??= 'test-jwt-secret-must-be-at-least-32-chars-long';
+
+const { LeaderLockService } = await import('../src/services/leader-lock');
+const { config } = await import('../src/config');
 
 describe('LeaderLockService (Disaster Prevention)', () => {
   const logger = pino({ level: 'silent' });
