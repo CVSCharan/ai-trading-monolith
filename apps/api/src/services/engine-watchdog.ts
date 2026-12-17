@@ -21,9 +21,9 @@ export interface EngineWatchdogState {
   metrics: Record<string, unknown>;
 }
 
-// Thresholds in milliseconds
-const DEGRADED_THRESHOLD_MS = 15_000; // 15 seconds
-const OFFLINE_THRESHOLD_MS = 35_000;  // 35 seconds (circuit breaker trips)
+// Thresholds in milliseconds (allows for 10s heartbeat interval + remote Neon DB latency)
+const DEGRADED_THRESHOLD_MS = 25_000; // 25 seconds
+const OFFLINE_THRESHOLD_MS = 45_000;  // 45 seconds (circuit breaker trips)
 const WATCHDOG_POLL_INTERVAL_MS = 5_000; // 5 seconds
 
 class EngineWatchdog {
@@ -118,7 +118,7 @@ class EngineWatchdog {
         } else if (status === 'DEGRADED') {
           logger.warn(
             { hostId, ageSeconds },
-            'WARNING: Engine heartbeat delayed (>15s). Engine marked DEGRADED.',
+            'WARNING: Engine heartbeat delayed (>25s). Engine marked DEGRADED.',
           );
         } else {
           logger.info(

@@ -3,12 +3,16 @@ import { getOrCreateDeviceId } from './device';
 const AUTH_PUBLIC_PATHS = ['/api/auth/sign-in', '/api/auth/forgot-password', '/api/auth/reset-password', '/api/auth/session'];
 const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
 
+export function resolveApiUrl(input: string): string {
+  if (API_BASE && (input.startsWith('/api') || input.startsWith('/health'))) {
+    return `${API_BASE}${input}`;
+  }
+  return input;
+}
+
 /** Fetch JSON responses without turning HTTP or malformed responses into empty data. */
 export async function fetchJson<T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> {
-  let target = input;
-  if (typeof input === 'string' && API_BASE && (input.startsWith('/api') || input.startsWith('/health'))) {
-    target = `${API_BASE}${input}`;
-  }
+  const target = typeof input === 'string' ? resolveApiUrl(input) : input;
 
   const headers = new Headers(init?.headers);
   if (typeof window !== 'undefined' && !headers.has('X-Device-Id')) {

@@ -4,7 +4,9 @@
 // ============================================
 
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '../components/ui/use-toast';
+import { resolveApiUrl } from '../lib/api';
 
 export type UserRole = 'SUPER_ADMIN' | 'DEMO';
 
@@ -27,6 +29,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [tick, setTick] = useState(0);
@@ -63,7 +66,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const now = Date.now();
       if (now - lastSessionCheckAt.current < 30_000) return;
       lastSessionCheckAt.current = now;
-      fetch('/api/auth/session', { credentials: 'include' })
+      fetch(resolveApiUrl('/api/auth/session'), { credentials: 'include' })
         .then(async (res) => {
           if (!res.ok) {
             window.dispatchEvent(new CustomEvent('auth:expired'));
@@ -90,7 +93,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
-    fetch('/api/auth/session', { credentials: 'include' })
+    fetch(resolveApiUrl('/api/auth/session'), { credentials: 'include' })
       .then(async (res) => {
         if (!cancelled) {
           if (res.ok) {
@@ -112,11 +115,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     try {
-      await fetch('/api/auth/sign-out', { method: 'POST', credentials: 'include' });
+      await fetch(resolveApiUrl('/api/auth/sign-out'), {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+        signal: AbortSignal.timeout(4_000),
+      });
     } catch {
-      // ignore
+      // ignore timeout/network error; still clear local session state
+    } finally {
+      queryClient.clear();
+      setUser(null);
     }
-    setUser(null);
   };
 
   const value: AuthContextValue = {
