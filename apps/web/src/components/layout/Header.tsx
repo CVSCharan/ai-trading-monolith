@@ -13,9 +13,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
-import { NAV_GROUPS } from './Sidebar';
 import { MarketClockHeaderPill, MarketAlertToastBanner } from '../MarketSessionClocks';
 import { fetchJson } from '../../lib/api';
+import { getPageTitle } from '../../hooks/useDocumentTitle';
 
 interface HealthResponse {
   status: string;
@@ -25,17 +25,6 @@ interface HealthResponse {
 interface UpstoxStatusQuick {
   activeDataBroker?: string;
   activeExecutionBroker?: string;
-}
-
-function getPageTitle(pathname: string): string {
-  for (const group of NAV_GROUPS) {
-    for (const item of group.items) {
-      if (item.to === '/' ? pathname === '/' : pathname.startsWith(item.to)) {
-        return item.label;
-      }
-    }
-  }
-  return 'AI Trader';
 }
 
 export function Header({

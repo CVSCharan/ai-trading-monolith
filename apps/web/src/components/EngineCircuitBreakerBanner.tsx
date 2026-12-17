@@ -39,7 +39,7 @@ export function EngineCircuitBreakerBanner() {
     );
   }
 
-  // Degraded state (heartbeat lagging between 15s and 35s)
+  // Degraded state (heartbeat lagging past the watchdog degraded threshold)
   return (
     <div className="bg-amber-500/10 border-b border-amber-500/30 px-4 py-1.5 text-xs text-amber-200 flex items-center justify-between gap-3 shadow-sm">
       <div className="flex items-center gap-2">

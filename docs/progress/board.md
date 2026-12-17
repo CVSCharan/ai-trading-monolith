@@ -59,3 +59,25 @@
 ## 📋 BACKLOG — Enhancements & Production Rollout
 
 *All planned backlog tickets completed. Ready for cloud VPS provisioning & live burn-in.*
+
+---
+
+## 🟡 IN PROGRESS — Sprint 20: UX & Production Hardening
+
+| Ticket | Title | Owner | Status |
+|--------|-------|-------|--------|
+| UX-01 | Unified `/desk` blotter (positions/orders/fills/holdings + inline close) | Arch | Shipped |
+| UX-02 | Staleness system (`AsOf`, `LiveDot`, change-flash) | Arch | Shipped |
+| UX-03 | Replace SVG equity chart with lightweight-charts area | Arch | Shipped |
+| UX-04 | Font strategy: Inter + JetBrains Mono loaded in `index.html` | Arch | Shipped |
+| UX-05 | Three.js loading policy + `EffectsPreferenceContext` toggle | Arch | Shipped |
+| UX-06 | Global paper/live mode context (`TradingModeContext` + `ModeToggle`) | Arch | Shipped |
+| UX-10 | Table a11y: `scope="col"` heads, `Caption`, sortable headers with `aria-sort` + live region (`sortable-table.tsx`), wired into /desk history | Arch | Shipped |
+| UX-14 | Skip-to-main link, `main#main-content` landmark, `aria-current` in Sidebar, per-route document titles (`useDocumentTitle`) | Arch | Shipped |
+| UX-11 | Settings rail extraction (`components/SettingsRail.tsx`) with per-section health chips (brokers/risk/security/appearance) + readiness snapshot | Arch | Shipped |
+| UX-08 | Option chain ATM highlight (closest-to-spot row, badge, auto-scroll) + contract drawer (LTP/OI/volume/IV/Delta/moneyness/intrinsic vs time value); `TableRow` upgraded to `forwardRef` | Arch | Shipped |
+| UX-07 | Palette actions (`CommandPalette` command model: instant density/mode/3D toggles + nav jump entries; destructive start/stop/square-off stay on guarded desks) | Arch | Shipped |
+| UX-09 | Compact density mode + design tokens (`density-compact` class, semantic colors/font scale in `tailwind.config.js`, persisted toggle in Settings → Appearance, wired into /desk) | Arch | Shipped |
+| UX-12 | Mobile action bar (`MobileActionBar`): thumb-reach quick links + menu drawer trigger, safe-area aware, `lg:hidden` | Arch | Shipped |
+
+---

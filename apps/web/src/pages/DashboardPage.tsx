@@ -1,7 +1,8 @@
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
+import { ModeToggle } from '../components/ui/mode-toggle';
+import { useTradingMode } from '../context/TradingModeContext';
 import { PortfolioBar } from '../components/PortfolioBar';
 import { SignalFeed, type SignalFeedItem } from '../components/SignalFeed';
 import { WatchlistPanel } from '../components/WatchlistPanel';
@@ -40,7 +41,7 @@ interface PaperDashboardResponse {
 }
 
 export function DashboardPage() {
-  const [mode, setMode] = useState<'paper' | 'live'>('paper');
+  const { mode } = useTradingMode();
 
   const { data: paper, dataUpdatedAt: paperUpdatedAt, isLoading, error, refetch, isFetching } = useQuery<PaperDashboardResponse>({
     queryKey: ['paper-portfolio-overview'],
@@ -190,34 +191,7 @@ export function DashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="group"
-            aria-label="Trading mode"
-            className="inline-flex items-center rounded-lg border border-slate-800 bg-slate-900/90 p-0.5 text-xs font-medium"
-          >
-            <button
-              type="button"
-              onClick={() => setMode('paper')}
-              className={`rounded-md px-2.5 py-1 transition-colors ${
-                mode === 'paper'
-                  ? 'bg-amber-500/20 text-amber-300 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              PAPER
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('live')}
-              className={`rounded-md px-2.5 py-1 transition-colors ${
-                mode === 'live'
-                  ? 'bg-rose-500/20 text-rose-300 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              LIVE
-            </button>
-          </div>
+          <ModeToggle />
           <Link
             to="/strategy/builder"
             className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"

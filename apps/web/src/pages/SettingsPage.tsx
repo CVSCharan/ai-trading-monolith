@@ -1,22 +1,25 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Activity, ArrowRight, CheckCircle2, ChevronDown, Fingerprint, KeyRound, RefreshCw, ShieldAlert, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
+import { Activity, CheckCircle2, ChevronDown, Fingerprint, KeyRound, MonitorPlay, RefreshCw, ShieldAlert, ShieldCheck, Smartphone, Sparkles, Trash2 } from 'lucide-react';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { QueryErrorState } from '../components/ui/query-feedback';
+import { Switch } from '../components/ui/switch';
 import { toast } from '../components/ui/use-toast';
 import { fetchJson } from '../lib/api';
 import { getPasskeyCapabilities, registerDevicePasskey, type PasskeyCapabilities, type PasskeyItem } from '../lib/passkey';
 import { PageFrame } from '../components/layout/PageFrame';
-import { cn } from '../lib/utils';
+import { SettingsRail } from '../components/SettingsRail';
+import { useThreeEffects } from '../context/EffectsPreferenceContext';
 
 const SETTINGS_SECTIONS = [
   { key: 'brokers', to: '/settings/brokers', label: 'Brokers (Groww & Upstox)', icon: Activity },
   { key: 'risk', to: '/settings/risk', label: 'Risk Guardrails', icon: ShieldAlert },
   { key: 'security', to: '/settings/security', label: 'Security & 2FA', icon: ShieldCheck },
+  { key: 'appearance', to: '/settings/appearance', label: 'Appearance & Effects', icon: Sparkles },
 ] as const;
 
 type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['key'];
@@ -50,6 +53,7 @@ interface TwoFactorStatusResponse {
 
 export function SettingsPage() {
   const { section } = useParams<{ section?: string }>();
+  const { threeEnabled, setThreeEnabled, compactDensity, setCompactDensity } = useThreeEffects();
   const activeSection: SettingsSection = SETTINGS_SECTIONS.some((s) => s.key === section)
     ? (section as SettingsSection)
     : 'brokers';
@@ -819,93 +823,92 @@ export function SettingsPage() {
       </Card>
           </div>
         )}
+        {activeSection === 'appearance' && (
+          <div className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-sky-400" />
+                  Motion &amp; 3D Effects
+                </CardTitle>
+                <CardDescription>
+                  Decorative Three.js backdrop and animated transitions. Disabling skips loading the 3D
+                  bundle entirely, cutting first-paint cost on sign-in and boot screens.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4 text-xs">
+                <div className="flex items-center justify-between gap-4 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 font-medium text-slate-200">
+                      <MonitorPlay className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+                      3D quant backdrop (Three.js)
+                    </div>
+                    <p className="mt-1 text-slate-400">
+                      Live candlestick tape with 9/21 EMA curves on the login and boot screens. Applies
+                      across this browser; the OS reduced-motion setting is respected by default.
+                    </p>
+                  </div>
+                  <Switch
+                    aria-label="Enable 3D quant backdrop"
+                    checked={threeEnabled}
+                    onCheckedChange={(checked) => {
+                      setThreeEnabled(checked);
+                      toast({
+                        title: checked ? '3D effects enabled' : '3D effects disabled',
+                        description: checked
+                          ? 'The Three.js backdrop will load on the next screen that uses it.'
+                          : 'The Three.js bundle is no longer requested on this browser.',
+                        variant: 'success',
+                      });
+                    }}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-4 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 font-medium text-slate-200">
+                      <MonitorPlay className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+                      Compact density
+                    </div>
+                    <p className="mt-1 text-slate-400">
+                      Tighter table rows and card padding on high-density desks such as the trading
+                      blotter. Better for laptops and large order books.
+                    </p>
+                  </div>
+                  <Switch
+                    aria-label="Enable compact density"
+                    checked={compactDensity}
+                    onCheckedChange={(checked) => {
+                      setCompactDensity(checked);
+                      toast({
+                        title: checked ? 'Compact density on' : 'Compact density off',
+                        description: 'Applies to the trading desk immediately.',
+                        variant: 'success',
+                      });
+                    }}
+                  />
+                </div>
+                <p className="text-slate-500">
+                  Preference is stored locally in this browser and synced across tabs. No account data
+                  is involved.
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+        )}
         </div>
 
-        {/* LinkedIn-Style Sticky Right-Half Operator Readiness Rail */}
-        <aside className="lg:sticky lg:top-6 space-y-4">
-          <Card className="border-slate-800/80 bg-slate-900/75 backdrop-blur-xl">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold text-white">Settings Sections</CardTitle>
-              <CardDescription className="text-xs">Switch configuration modules</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-1">
-              {SETTINGS_SECTIONS.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeSection === item.key;
-                return (
-                  <Link
-                    key={item.key}
-                    to={item.to}
-                    className={cn(
-                      'flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs transition-colors border',
-                      isActive
-                        ? 'bg-emerald-500/15 text-emerald-300 font-medium border-emerald-500/30'
-                        : 'text-slate-300 hover:bg-slate-800/70 hover:text-white border-transparent',
-                    )}
-                  >
-                    <Icon className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-                    <span className="truncate">{item.label}</span>
-                  </Link>
-                );
-              })}
-            </CardContent>
-          </Card>
-
-          <Card className="border-slate-800/80 bg-slate-900/75 backdrop-blur-xl">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold text-white">Operator Readiness</CardTitle>
-              <CardDescription className="text-xs">Live broker &amp; security snapshot</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-2.5 text-xs">
-              <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
-                <span className="text-slate-400">Groww TOTP</span>
-                <Badge variant={growwStatus?.connected ? 'success' : 'warning'}>
-                  {growwStatus?.connected ? 'Connected' : 'Pending'}
-                </Badge>
-              </div>
-              <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
-                <span className="text-slate-400">Upstox OAuth</span>
-                <Badge variant={upstoxStatus?.tradingConnected ? 'success' : 'default'}>
-                  {upstoxStatus?.tradingConnected ? 'Trading Ready' : 'Not Linked'}
-                </Badge>
-              </div>
-              <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
-                <span className="text-slate-400">Operator 2FA</span>
-                <Badge variant={twoFactorStatus?.enabled ? 'success' : 'warning'}>
-                  {twoFactorStatus?.enabled ? 'Enabled' : 'Disabled'}
-                </Badge>
-              </div>
-              <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
-                <span className="text-slate-400">Passkeys</span>
-                <Badge variant={(passkeysRes?.items.length ?? 0) > 0 ? 'success' : 'default'}>
-                  {passkeysRes?.items.length ?? 0} Active
-                </Badge>
-              </div>
-              <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
-                <span className="text-slate-400">Daily Loss Cap</span>
-                <span className="font-mono text-emerald-300">{maxDailyLossPct}%</span>
-              </div>
-              <div className="flex items-center justify-between pb-1">
-                <span className="text-slate-400">Max Positions</span>
-                <span className="font-mono text-sky-300">{maxPositions}</span>
-              </div>
-              <div className="pt-1 flex flex-col gap-2">
-                <Link to="/live-trading">
-                  <Button variant="outline" size="sm" className="w-full justify-between text-xs">
-                    Open Live Trading Desk
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Button>
-                </Link>
-                <Link to="/profile">
-                  <Button variant="outline" size="sm" className="w-full justify-between text-xs">
-                    Profile &amp; Devices
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Button>
-                </Link>
-              </div>
-            </CardContent>
-          </Card>
-        </aside>
+        <SettingsRail
+          activeSection={activeSection}
+          sections={SETTINGS_SECTIONS}
+          health={{
+            brokersConnected: Boolean(growwStatus?.connected),
+            upstoxTrading: Boolean(upstoxStatus?.tradingConnected),
+            twoFactorEnabled: Boolean(twoFactorStatus?.enabled),
+            passkeyCount: passkeysRes?.items.length ?? 0,
+            maxDailyLossPct,
+            maxPositions,
+          }}
+        />
       </div>
     </PageFrame>
   );

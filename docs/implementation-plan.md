@@ -756,10 +756,11 @@ function isValidCandle(c: RawCandle): boolean {
 
 | Phase | Gap IDs | Status | Target |
 |-------|---------|--------|--------|
-| Phase 1 | GAP-01 to GAP-05 | ✅ Done (GAP-05 partial: live engine only) | Sprint 21 end |
+| Phase 1 | GAP-01 to GAP-05 | ✅ Done (GAP-05 closed: backtest ↔ live premium stop-loss parity landed) | Sprint 21 end |
 | Phase 2 | GAP-06 to GAP-15 | ✅ Done (GAP-06 mitigated via BRIN, not partitioned) | Sprint 24 end |
 | Phase 3 | GAP-16 to GAP-22 | ✅ Done | Post sprint 24 |
+| Sprint 20 UX | UX-01 to UX-05 | ✅ UX-01 → UX-05 shipped (`/desk` blotter, staleness, equity chart, fonts, Three.js policy) | 2026-12-18 |
 
 > Updated 2026-12-17 against `docs/gaps.md` Summary Table, `docs/audit-verdict.md` and a re-verified local run
-> (`typecheck` 7/7 · `lint` 0 errors · 144 tests pass · `build` 5/5). Remaining open items are tracked in
+> (`typecheck` 7/7 · `lint` 0 errors · 146 tests pass · `build` 5/5). Remaining open items are tracked in
 > `docs/gaps.md` and `docs/ui-ux-review.md`.

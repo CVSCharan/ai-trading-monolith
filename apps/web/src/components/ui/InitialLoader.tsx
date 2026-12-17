@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { CheckCircle2, Loader2 } from 'lucide-react';
+import { useThreeEffects } from '../../context/EffectsPreferenceContext';
 
 const QuantFieldCanvas = lazy(() =>
   import('../three/QuantFieldCanvas').then((m) => ({ default: m.QuantFieldCanvas }))
@@ -45,6 +46,7 @@ interface InitialLoaderProps {
 
 export function InitialLoader({ message }: InitialLoaderProps) {
   const [activeStep, setActiveStep] = useState(0);
+  const { threeEnabled } = useThreeEffects();
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -65,7 +67,7 @@ export function InitialLoader({ message }: InitialLoaderProps) {
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
         <div className="absolute inset-0 bg-[radial-gradient(rgba(30,41,59,0.55)_1px,transparent_1px)] [background-size:24px_24px]" />
         <Suspense fallback={null}>
-          <QuantFieldCanvas interactive={false} />
+          {threeEnabled && <QuantFieldCanvas interactive={false} />}
         </Suspense>
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[480px] h-[480px] rounded-full bg-gradient-to-tr from-emerald-500/10 via-sky-500/10 to-cyan-500/5 blur-3xl animate-[pulse_6s_ease-in-out_infinite]" />
       </div>
