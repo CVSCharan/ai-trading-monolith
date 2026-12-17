@@ -1,12 +1,90 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createChart, type LineData, type Time, type MouseEventParams } from 'lightweight-charts';
+import { AsOf } from '../ui/as-of';
 
 export interface EquityPoint {
   label: string;
   equity: number;
 }
 
-export function EquityAreaChart({ data }: { data: EquityPoint[] }) {
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+interface Props {
+  data: EquityPoint[];
+  height?: number;
+  /** Optional timestamp for the "as of" staleness label in the corner. */
+  updatedAt?: string | number | Date | null;
+}
+
+/** Fixed epoch so arbitrary labels map to ascending, unique chart times. */
+const BASE_TS = Date.UTC(2024, 0, 1) / 1000;
+
+export function EquityAreaChart({ data, height = 220, updatedAt }: Props) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [hover, setHover] = useState<EquityPoint | null>(null);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || data.length === 0) return;
+
+    const chart = createChart(el, {
+      width: el.clientWidth,
+      height,
+      layout: {
+        background: { color: 'transparent' },
+        textColor: '#94a3b8',
+        fontSize: 11,
+      },
+      grid: {
+        vertLines: { color: 'rgba(30, 41, 59, 0.6)' },
+        horzLines: { color: 'rgba(30, 41, 59, 0.6)' },
+      },
+      rightPriceScale: { borderVisible: false },
+      timeScale: { borderVisible: false, timeVisible: false, secondsVisible: false },
+      crosshair: { vertLine: { color: '#38bdf8', width: 1, style: 2 }, horzLine: { visible: false } },
+      handleScroll: false,
+      handleScale: false,
+    });
+
+    const series = chart.addAreaSeries({
+      lineColor: '#10b981',
+      lineWidth: 2,
+      topColor: 'rgba(16, 185, 129, 0.35)',
+      bottomColor: 'rgba(16, 185, 129, 0)',
+      priceLineVisible: false,
+      lastValueVisible: false,
+    });
+
+    const indexByTime = new Map<number, number>();
+    const lineData: LineData<Time>[] = data.map((d, i) => {
+      const time = (BASE_TS + i * 60) as Time;
+      indexByTime.set(time as unknown as number, i);
+      return { time, value: d.equity };
+    });
+    series.setData(lineData);
+    chart.timeScale().fitContent();
+
+    const onCrosshair = (param: MouseEventParams<Time>) => {
+      if (param.time === undefined || !param.point) {
+        setHover(null);
+        return;
+      }
+      const idx = indexByTime.get(param.time as unknown as number);
+      setHover(idx !== undefined ? (data[idx] ?? null) : null);
+    };
+    chart.subscribeCrosshairMove(onCrosshair);
+
+    const observer = new ResizeObserver(() => {
+      if (containerRef.current) chart.applyOptions({ width: containerRef.current.clientWidth });
+    });
+    observer.observe(el);
+
+    return () => {
+      observer.disconnect();
+      chart.unsubscribeCrosshairMove(onCrosshair);
+      chart.remove();
+    };
+  }, [data, height]);
+
+  const active = hover ?? data[data.length - 1] ?? null;
 
   if (data.length === 0) {
     return (
@@ -16,67 +94,16 @@ export function EquityAreaChart({ data }: { data: EquityPoint[] }) {
     );
   }
 
-  const width = 640;
-  const height = 220;
-  const padX = 16;
-  const padY = 18;
-  const values = data.map((d) => d.equity);
-  const minVal = Math.min(...values);
-  const maxVal = Math.max(...values);
-  const span = Math.max(1, maxVal - minVal);
-
-  const points = data.map((d, idx) => {
-    const x =
-      data.length === 1
-        ? width / 2
-        : padX + (idx / (data.length - 1)) * (width - padX * 2);
-    const y =
-      height - padY - ((d.equity - minVal) / span) * (height - padY * 2);
-    return { x, y, ...d };
-  });
-
-  const linePath = points
-    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-    .join(' ');
-
-  const areaPath = `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${(height - padY).toFixed(1)} L ${points[0].x.toFixed(1)} ${(height - padY).toFixed(1)} Z`;
-
-  const active = hoverIdx !== null ? points[hoverIdx] : points[points.length - 1];
-
   return (
     <div className="relative h-full w-full">
       <div className="mb-2 flex items-center justify-between text-xs text-slate-400">
-        <span>{active.label}</span>
-        <span className="font-mono font-semibold tabular-nums text-emerald-400">
-          ₹{active.equity.toLocaleString('en-IN')}
+        <span className="truncate">{active?.label ?? 'Equity'}</span>
+        <span className="flex items-center gap-2 font-mono font-semibold tabular-nums text-emerald-400">
+          ₹{(active?.equity ?? 0).toLocaleString('en-IN')}
+          <AsOf timestamp={updatedAt} className="font-sans" />
         </span>
       </div>
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className="h-[calc(100%-24px)] w-full overflow-visible"
-        preserveAspectRatio="none"
-      >
-        <defs>
-          <linearGradient id="aiTraderEqGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#10b981" stopOpacity="0.35" />
-            <stop offset="100%" stopColor="#10b981" stopOpacity="0.0" />
-          </linearGradient>
-        </defs>
-        <path d={areaPath} fill="url(#aiTraderEqGrad)" />
-        <path d={linePath} fill="none" stroke="#10b981" strokeWidth="2.5" strokeLinecap="round" />
-        {points.map((p, i) => (
-          <circle
-            key={`${p.label}-${i}`}
-            cx={p.x}
-            cy={p.y}
-            r={hoverIdx === i ? 5 : 3}
-            fill={hoverIdx === i ? '#34d399' : '#10b981'}
-            className="cursor-pointer transition-all"
-            onMouseEnter={() => setHoverIdx(i)}
-            onMouseLeave={() => setHoverIdx(null)}
-          />
-        ))}
-      </svg>
+      <div ref={containerRef} className="w-full" style={{ height }} />
     </div>
   );
 }

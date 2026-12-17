@@ -316,8 +316,9 @@ export function BacktestResultsPage() {
           <CardHeader>
             <CardTitle>Equity Curve</CardTitle>
           </CardHeader>
-          <CardContent className="h-64">
+          <CardContent>
             <EquityAreaChart
+              height={260}
               data={(equityData?.equityCurve ?? []).map((p) => ({
                 label: p.timestamp.slice(0, 10),
                 equity: p.equity,

@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { Skeleton, SkeletonMarketGrid, SkeletonMetricCard, SkeletonTable } from '../components/ui/skeleton';
 import { QueryErrorState } from '../components/ui/query-feedback';
+import { AsOf } from '../components/ui/as-of';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { fetchJson } from '../lib/api';
 
@@ -41,7 +42,7 @@ interface PaperDashboardResponse {
 export function DashboardPage() {
   const [mode, setMode] = useState<'paper' | 'live'>('paper');
 
-  const { data: paper, isLoading, error, refetch, isFetching } = useQuery<PaperDashboardResponse>({
+  const { data: paper, dataUpdatedAt: paperUpdatedAt, isLoading, error, refetch, isFetching } = useQuery<PaperDashboardResponse>({
     queryKey: ['paper-portfolio-overview'],
     queryFn: async () => {
       const credentials = { credentials: 'include' as const };
@@ -59,7 +60,7 @@ export function DashboardPage() {
     refetchInterval: 10_000,
   });
 
-  const { data: livePositionsData } = useQuery<{ positions: PaperDashboardResponse['positions'] }>({
+  const { data: livePositionsData, dataUpdatedAt: livePositionsUpdatedAt } = useQuery<{ positions: PaperDashboardResponse['positions'] }>({
     queryKey: ['live-positions-overview'],
     queryFn: () => fetchJson('/api/live/positions', { credentials: 'include' }),
     enabled: mode === 'live',
@@ -73,7 +74,7 @@ export function DashboardPage() {
     queryFn: () => fetchJson('/api/news/brief', { credentials: 'include' }),
   });
 
-  const { data: analytics } = useQuery<{
+  const { data: analytics, dataUpdatedAt: analyticsUpdatedAt } = useQuery<{
     totalTrades: number;
     winRatePct: number;
     totalNetPnl: number;
@@ -271,7 +272,10 @@ export function DashboardPage() {
           <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-3">
             <div>
               <CardTitle>Open Positions ({mode.toUpperCase()})</CardTitle>
-              <CardDescription>Active NIFTY/BANKNIFTY options contracts</CardDescription>
+              <CardDescription className="flex items-center gap-2">
+                Active NIFTY/BANKNIFTY options contracts
+                <AsOf timestamp={mode === 'live' ? livePositionsUpdatedAt : paperUpdatedAt} />
+              </CardDescription>
             </div>
             <div className="flex items-center gap-2.5">
               {positions.length > 0 && (
@@ -335,8 +339,9 @@ export function DashboardPage() {
           <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
             <div>
               <CardTitle>Portfolio Analytics</CardTitle>
-              <CardDescription>
+              <CardDescription className="flex items-center gap-2">
                 {analytics ? `${analytics.totalTrades} closed ${mode} trades` : `Realized ${mode} metrics`}
+                <AsOf timestamp={analyticsUpdatedAt} />
               </CardDescription>
             </div>
             {analytics && analytics.totalTrades > 0 && (

@@ -756,9 +756,10 @@ function isValidCandle(c: RawCandle): boolean {
 
 | Phase | Gap IDs | Status | Target |
 |-------|---------|--------|--------|
-| Phase 1 | GAP-01 to GAP-05 | 🔲 Not started | Sprint 21 end |
-| Phase 2 | GAP-06 to GAP-15 | 🔲 Not started | Sprint 24 end |
-| Phase 3 | GAP-16 to GAP-22 | 🔲 Not started | Post sprint 24 |
+| Phase 1 | GAP-01 to GAP-05 | ✅ Done (GAP-05 partial: live engine only) | Sprint 21 end |
+| Phase 2 | GAP-06 to GAP-15 | ✅ Done (GAP-06 mitigated via BRIN, not partitioned) | Sprint 24 end |
+| Phase 3 | GAP-16 to GAP-22 | ✅ Done | Post sprint 24 |
 
-> Update the status column to 🟡 In Progress → ✅ Done as tasks are completed.  
-> Link each row to the corresponding PR once merged.
+> Updated 2026-12-17 against `docs/gaps.md` Summary Table, `docs/audit-verdict.md` and a re-verified local run
+> (`typecheck` 7/7 · `lint` 0 errors · 144 tests pass · `build` 5/5). Remaining open items are tracked in
+> `docs/gaps.md` and `docs/ui-ux-review.md`.

@@ -14,6 +14,7 @@ import { Select } from '../components/ui/select';
 import { SkeletonMetricCard } from '../components/ui/skeleton';
 import { QueryErrorState } from '../components/ui/query-feedback';
 import { toast } from '../components/ui/use-toast';
+import { AsOf, LiveDot } from '../components/ui/as-of';
 import { fetchJson } from '../lib/api';
 
 interface EngineHealthResponse {
@@ -51,13 +52,13 @@ export function BotControlPage() {
   const [selectedStrategyId, setSelectedStrategyId] = useState('');
   const [feedback, setFeedback] = useState('');
 
-  const { data: healthData, isLoading: isHealthLoading, error: healthError, refetch: refetchHealth } = useQuery<EngineHealthResponse>({
+  const { data: healthData, dataUpdatedAt: healthDataUpdatedAt, isLoading: isHealthLoading, error: healthError, refetch: refetchHealth } = useQuery<EngineHealthResponse>({
     queryKey: ['engine-health'],
     refetchInterval: 5_000,
     queryFn: () => fetchJson<EngineHealthResponse>('/api/engine/health', { credentials: 'include' }),
   });
 
-  const { data: stateData, error: stateError, refetch: refetchState } = useQuery<EngineStateResponse>({
+  const { data: stateData, dataUpdatedAt: stateDataUpdatedAt, error: stateError, refetch: refetchState } = useQuery<EngineStateResponse>({
     queryKey: ['engine-state'],
     refetchInterval: 5_000,
     queryFn: () => fetchJson<EngineStateResponse>('/api/engine/state', { credentials: 'include' }),
@@ -145,10 +146,14 @@ export function BotControlPage() {
             Autonomous 9/21 EMA engine telemetry, strategy runner, and kill-switch
           </p>
         </div>
-        <Badge variant={health?.status === 'healthy' ? 'success' : 'warning'}>
-          <Cpu className="h-3.5 w-3.5" />
-          Engine: {health?.status?.toUpperCase() ?? 'UNKNOWN'}
-        </Badge>
+        <div className="flex items-center gap-2.5">
+          <Badge variant={health?.status === 'healthy' ? 'success' : 'warning'}>
+            <LiveDot tone={health?.status === 'healthy' ? 'success' : 'warning'} pulse className="mr-0.5" />
+            <Cpu className="h-3.5 w-3.5" />
+            Engine: {health?.status?.toUpperCase() ?? 'UNKNOWN'}
+          </Badge>
+          <AsOf timestamp={healthDataUpdatedAt} />
+        </div>
       </div>
 
       {feedback && <Alert variant="info">{feedback}</Alert>}
@@ -168,7 +173,10 @@ export function BotControlPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Card>
             <CardHeader className="pb-2">
-              <CardDescription>Engine Host</CardDescription>
+              <CardDescription className="flex items-center justify-between gap-2">
+                Engine Host
+                <AsOf timestamp={healthDataUpdatedAt} />
+              </CardDescription>
               <CardTitle className="font-mono text-base">{health?.hostId ?? '—'}</CardTitle>
             </CardHeader>
           </Card>
@@ -254,11 +262,14 @@ export function BotControlPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Activity className="h-4 w-4 text-sky-400" />
-            Runtime Session States
-          </CardTitle>
-          <CardDescription>Latest heartbeat and bar-processing state persisted by apps/engine</CardDescription>
+              <CardTitle className="flex items-center gap-2">
+                <Activity className="h-4 w-4 text-sky-400" />
+                Runtime Session States
+              </CardTitle>
+              <CardDescription className="flex items-center justify-between gap-2">
+                Latest heartbeat and bar-processing state persisted by apps/engine
+                <AsOf timestamp={stateDataUpdatedAt} />
+              </CardDescription>
         </CardHeader>
         <CardContent>
           {states.length === 0 ? (
@@ -276,6 +287,7 @@ export function BotControlPage() {
                   </div>
                   <div className="font-mono text-slate-400">
                     Last Heartbeat: {st.lastHeartbeat ? new Date(st.lastHeartbeat).toLocaleString('en-IN') : '—'}
+                    {st.lastHeartbeat && <AsOf timestamp={st.lastHeartbeat} className="ml-2" />}
                   </div>
                 </div>
               ))}

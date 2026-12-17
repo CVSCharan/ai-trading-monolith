@@ -37,6 +37,7 @@ ai-trading-monolith/
 - [Trader Platform Roadmap](docs/trader-platform-roadmap.md) — Complete trader ecosystem architecture & specs
 - [n8n & Remaining Phases Plan](docs/n8n-and-next-phases-plan.md) — n8n boundary decision & Phase 1/2 specs
 - [Final Audit Verdict](docs/audit-verdict.md) — Subsystem scorecard, remaining gaps & recommended enhancements
+- [UI/UX Review & Improvement Plan](docs/ui-ux-review.md) — Page-by-page flow map, benchmark scorecard (Hyperliquid, Binance, TradingView), P1-P3 findings & UX backlog
 - [Kronos AI + NSE ML Pipeline](docs/kronos-ai-pipeline.md) — Free GPU (Kaggle `T4 × 2`) fine-tuning, NSE LightGBM meta-model & real-cash rollout gates
 - [Authentication, Passkeys & Sessions](docs/auth-passkeys-and-sessions.md) — Device-aware WebAuthn Passkeys (Face ID / Touch ID / Windows Hello), TOTP 2FA, session lifetimes & device strategy
 - [Disaster Prevention, Management & Recovery (DP/DM/DR)](docs/disaster-recovery.md) — 3-pillar resilience architecture: split-brain prevention, engine dead-man switch circuit breaker, startup reconciliation, and WAL PITR

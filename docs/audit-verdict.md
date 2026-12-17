@@ -2,7 +2,7 @@
 
 > **Date:** 2026-11-29  
 > **Baseline:** `main` (`2d6bff8`+)  
-> **Verification:** `bun run lint` (5/5 packages, 0 errors) · `bun run typecheck` (7/7 tasks) · `bun test` (122 pass, 0 fail, 652 assertions across 33 files, UTC & `America/New_York` verified) · `bun run build` (5/5 packages) · `services/kronos-api` Python 3.11 `.venv` verified
+> **Verification:** `bun run lint` (5/5 packages, 0 errors) · `bun run typecheck` (7/7 tasks) · `bun test` (144 pass, 0 fail, 706 assertions across 38 files as of 2026-12-17 re-run; UTC & `America/New_York` verified) · `bun run build` (5/5 packages) · `services/kronos-api` Python 3.11 `.venv` verified
 
 ---
 
