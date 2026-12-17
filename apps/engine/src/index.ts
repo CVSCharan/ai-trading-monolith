@@ -202,8 +202,7 @@ async function startEngine() {
         | Map<string, GeneratorSession>
         | undefined;
       if (liveGenerators && process.env['ENABLE_LIVE_TRADING'] === 'true') {
-        const resolveOptionPrice = async (sig: Signal): Promise<number | undefined> => {
-          const sym = sig.optionSymbol;
+        const resolveOptionPriceBySymbol = async (sym: string): Promise<number | undefined> => {
           if (!sym) return undefined;
 
           // 1. Check in-memory tick cache from MarketDataService
@@ -241,6 +240,8 @@ async function startEngine() {
           return undefined;
         };
 
+        const resolveOptionPrice = (sig: Signal) => resolveOptionPriceBySymbol(sig.optionSymbol);
+
         for (const entry of liveGenerators.values()) {
           if (
             entry.strategy.underlyingSymbol === closedBar.symbol &&
@@ -254,7 +255,24 @@ async function startEngine() {
                 maxOpenPositions: strategy.maxOpenPositions ?? 3,
                 lotSize: strategy.lotSize ?? (closedBar.symbol.includes('BANK') ? 15 : 25),
                 maxLotsPerOrder: strategy.maxLotsPerOrder ?? 4,
+                longOptionStopLossPct: strategy.risk?.longOptionStopLossPct ?? undefined,
+                shortOptionStopLossPct: strategy.risk?.shortOptionStopLossPct ?? 100,
               };
+
+              // Per-trade option premium stop-loss on open positions (GAP-05).
+              // Option LTPs come from the same broker quote resolution used for order pricing.
+              for (const openPos of liveEngine.getOpenPositions()) {
+                if (openPos.status !== 'OPEN') continue;
+                const ltp = await resolveOptionPriceBySymbol(openPos.optionSymbol);
+                if (ltp === undefined) continue;
+                const triggered = await liveEngine.onOptionTick(openPos.optionSymbol, ltp, risk);
+                if (triggered) {
+                  logger.warn(
+                    { userId, symbol: openPos.optionSymbol, ltp },
+                    'Option premium stop-loss triggered on live position'
+                  );
+                }
+              }
 
               const signals = await liveEngine.onBarClose(
                 userId,

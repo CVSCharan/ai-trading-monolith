@@ -84,67 +84,114 @@ export function runBacktest(
 
   const candleWindow: CandleResampled[] = [];
 
+  const resolveOptionPrice = (
+    pos: OpenPositionState,
+    barTime: Date,
+    spotPrice: number
+  ): number =>
+    optionPriceLookup
+      ? optionPriceLookup(pos.optionSymbol, barTime, spotPrice)
+      : defaultOptionPriceLookup(
+          pos.optionSymbol,
+          barTime,
+          spotPrice,
+          pos.strike,
+          pos.optionType
+        );
+
+  const recordExit = (
+    pos: OpenPositionState,
+    exitPrice: number,
+    exitTime: Date,
+    exitReason: ExitReason,
+    ema9?: number,
+    ema21?: number
+  ): void => {
+    const datedCost = getCostConfigForDate(exitTime, costConfigs);
+    const pnl = calculateTradePnL(
+      datedCost,
+      pos.entryPrice,
+      exitPrice,
+      pos.quantity,
+      pos.side
+    );
+
+    tradeCounter++;
+    trades.push({
+      tradeNum: tradeCounter,
+      optionSymbol: pos.optionSymbol,
+      side: pos.side,
+      entryTime: pos.entryTime,
+      entryPrice: pos.entryPrice,
+      exitTime,
+      exitPrice,
+      quantity: pos.quantity,
+      grossPnl: pnl.grossPnl,
+      costs: pnl.totalCosts,
+      netPnl: pnl.netPnl,
+      exitReason,
+      fillMetadata: {
+        bid: exitPrice,
+        ask: exitPrice,
+        spread: 0,
+        slippage: pnl.entryCosts.slippage + pnl.exitCosts.slippage,
+      },
+      metadata: { ema9, ema21 },
+    });
+    openPos = null;
+  };
+
+  /**
+   * Per-trade option premium stop-loss, mirroring the live engine's
+   * `onOptionTick` semantics at bar granularity:
+   * - LONG: exit when premium drops >= longOptionStopLossPct% from entry
+   * - SHORT: exit when premium rises >= shortOptionStopLossPct% from entry
+   */
+  const checkPremiumStopLoss = (bar: CandleResampled, pos: OpenPositionState): boolean => {
+    if (pos.entryPrice <= 0) return false;
+    const currentPremium = resolveOptionPrice(pos, bar.barTime, bar.close);
+
+    if (pos.side === 'LONG') {
+      const stopPct = strategyConfig.risk.longOptionStopLossPct;
+      if (stopPct === undefined || stopPct === null || stopPct <= 0) return false;
+      const lossPct = ((pos.entryPrice - currentPremium) / pos.entryPrice) * 100;
+      if (lossPct >= stopPct) {
+        recordExit(pos, currentPremium, bar.barTime, 'STOP_LOSS_LONG');
+        return true;
+      }
+    } else {
+      const stopPct = strategyConfig.risk.shortOptionStopLossPct;
+      const lossPct = ((currentPremium - pos.entryPrice) / pos.entryPrice) * 100;
+      if (lossPct >= stopPct) {
+        recordExit(pos, currentPremium, bar.barTime, 'STOP_LOSS_SHORT');
+        return true;
+      }
+    }
+    return false;
+  };
+
   for (const bar of sortedCandles) {
     if (ruleSpec) {
       candleWindow.push(bar);
       if (candleWindow.length > 60) candleWindow.shift();
     }
+
+    // Premium stop-loss is checked on every bar before new signals (exits first).
+    if (openPos) {
+      checkPremiumStopLoss(bar, openPos);
+    }
+
     const barSignals: Signal[] = generator.processBar(bar, null);
 
     for (const sig of barSignals) {
       const isExit = Boolean(sig.metadata['isExit']);
 
       if (isExit && openPos) {
-        const exitPrice = optionPriceLookup
-          ? optionPriceLookup(openPos.optionSymbol, sig.barTime, sig.spotPrice)
-          : defaultOptionPriceLookup(
-              openPos.optionSymbol,
-              sig.barTime,
-              sig.spotPrice,
-              openPos.strike,
-              openPos.optionType
-            );
-
-        const datedCost = getCostConfigForDate(sig.barTime, costConfigs);
-        const pnl = calculateTradePnL(
-          datedCost,
-          openPos.entryPrice,
-          exitPrice,
-          openPos.quantity,
-          openPos.side
-        );
-
-        tradeCounter++;
+        const exitPrice = resolveOptionPrice(openPos, sig.barTime, sig.spotPrice);
         const exitReason =
           (sig.metadata['exitReason'] as ExitReason | undefined) ??
           'OPPOSITE_CROSSOVER';
-
-        trades.push({
-          tradeNum: tradeCounter,
-          optionSymbol: openPos.optionSymbol,
-          side: openPos.side,
-          entryTime: openPos.entryTime,
-          entryPrice: openPos.entryPrice,
-          exitTime: sig.barTime,
-          exitPrice,
-          quantity: openPos.quantity,
-          grossPnl: pnl.grossPnl,
-          costs: pnl.totalCosts,
-          netPnl: pnl.netPnl,
-          exitReason,
-          fillMetadata: {
-            bid: exitPrice,
-            ask: exitPrice,
-            spread: 0,
-            slippage: pnl.entryCosts.slippage + pnl.exitCosts.slippage,
-          },
-          metadata: {
-            ema9: sig.ema9,
-            ema21: sig.ema21,
-          },
-        });
-
-        openPos = null;
+        recordExit(openPos, exitPrice, sig.barTime, exitReason, sig.ema9, sig.ema21);
       } else if (!isExit && !openPos) {
         if (ruleSpec) {
           const evalRes = evaluateRuleSetup(candleWindow, ruleSpec);

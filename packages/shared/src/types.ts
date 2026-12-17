@@ -107,6 +107,7 @@ export interface RiskConfig {
   perTradeRiskPct: number;                    // 1
   blockedPeriods: string[];                   // ["09:15-09:30", "15:15-15:30"]
   shortOptionStopLossPct: number;             // 100 (premium doubles)
+  longOptionStopLossPct?: number | null;       // e.g. 50 (exit long when premium drops 50%)
   dailyProfitTargetPct?: number | null;       // e.g. 2.5% EOD profit target lock
   profitLockFloorPct?: number | null;         // e.g. 1.2% trailing EOD profit floor
   maxTradesPerDay?: number | null;            // e.g. 6 max trades per IST day

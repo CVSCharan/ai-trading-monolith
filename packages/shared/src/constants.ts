@@ -49,7 +49,8 @@ export const EXIT_REASONS = [
   'DAILY_LOSS_LIMIT',
   'MARGIN_CALL',
   'MANUAL',
-  'STOP_LOSS_SHORT'
+  'STOP_LOSS_SHORT',
+  'STOP_LOSS_LONG'
 ] as const;
 
 export type ExitReason = typeof EXIT_REASONS[number];

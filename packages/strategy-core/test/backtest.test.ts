@@ -141,6 +141,46 @@ describe('Backtest Engine, Metrics & Reporter (S2-004..S2-006, S2-008)', () => {
     expect(result.trades[0]?.exitReason).toBe('SQUARE_OFF_1500');
   });
 
+  test('long option premium stop-loss closes position with STOP_LOSS_LONG (GAP-05 parity)', () => {
+    const base = createStrategyConfig();
+    let lookups = 0;
+    const result = runBacktest(
+      {
+        ...btConfig,
+        configSnapshot: createStrategyConfig({
+          risk: { ...base.risk, longOptionStopLossPct: 50 },
+        }),
+      },
+      buildMultiDayCandles(),
+      createInstruments(),
+      // Entry fills at 200; the next bar marks the premium at 90 (55% drop >= 50%).
+      () => {
+        lookups++;
+        return lookups === 1 ? 200 : 90;
+      }
+    );
+
+    expect(result.trades.length).toBeGreaterThan(0);
+    expect(result.trades[0]?.exitReason).toBe('STOP_LOSS_LONG');
+    expect(result.trades[0]?.exitPrice).toBe(90);
+  });
+
+  test('long option stop-loss does not fire when longOptionStopLossPct is unset', () => {
+    let lookups = 0;
+    const result = runBacktest(
+      btConfig,
+      buildMultiDayCandles(),
+      createInstruments(),
+      () => {
+        lookups++;
+        return lookups === 1 ? 200 : 90;
+      }
+    );
+
+    expect(result.trades.length).toBeGreaterThan(0);
+    expect(result.trades.every((t) => t.exitReason !== 'STOP_LOSS_LONG')).toBe(true);
+  });
+
   test('empty candle array produces zero trades and intact initial capital', () => {
     const result = runBacktest(btConfig, [], createInstruments());
     expect(result.totalTrades).toBe(0);

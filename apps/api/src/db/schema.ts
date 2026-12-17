@@ -51,6 +51,7 @@ export const exitReasonEnum = pgEnum('exit_reason', [
   'MARGIN_CALL',
   'MANUAL',
   'STOP_LOSS_SHORT',
+  'STOP_LOSS_LONG',
 ]);
 
 export const runTypeEnum = pgEnum('run_type', ['backtest', 'paper', 'live']);

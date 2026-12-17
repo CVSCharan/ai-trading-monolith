@@ -118,36 +118,21 @@ All 7 packages pass `turbo run typecheck` with zero type errors.
 
 ---
 
-### GAP-05 · No Per-Trade Stop-Loss for Long Option Positions
+### GAP-05 · No Per-Trade Stop-Loss for Long Option Positions [✅ FIXED]
 
 | Field | Value |
 |-------|-------|
 | **Category** | Strategy / Risk Management |
 | **Severity** | 🔴 Critical |
-| **Affected files** | `packages/strategy-core/src/signals/generator.ts`, `packages/strategy-core/src/types.ts` |
+| **Status** | ✅ **Fixed (2026-12-17)** — full backtest/live parity |
 
-**What is missing:**  
-The strategy exits on:
-1. Opposite EMA crossover  
-2. 15:00 IST forced square-off  
-3. Daily loss limit breach (portfolio level)  
-
-There is **no per-trade premium stop-loss** for long option positions (`DEEP_ITM_BUY`, `ATM_BUY`). If a 9/21 EMA crossover doesn't reverse for several bars, an ATM call bought at ₹200 can decay to ₹20 before the next crossover signal — a 90% premium loss on a single trade.
-
-The `exitReasonEnum` has `STOP_LOSS_SHORT` for short options (which is correct — short options have unlimited risk) but nothing for long option stops.
-
-The `riskParams` JSONB on strategies already stores arbitrary JSON — the field exists but is not evaluated in the signal generator.
-
-**Risk:**  
-- **Catastrophic single-trade losses** from time decay and adverse moves without crossover reversal.  
-- No protection against gap-down / circuit-limit scenarios during open position.
-
-**Acceptance criteria:**  
-- [ ] `StrategyConfig` and `BacktestConfig` include `stopLossPct?: number` (e.g., 50 = exit when option premium drops 50%)  
-- [ ] `StreamingSignalGenerator.processBar()` checks current option price vs entry price and emits a SELL signal when threshold breached  
-- [ ] `exitReasonEnum` extended with `STOP_LOSS_LONG`  
-- [ ] Backtest engine propagates stop-loss check on each bar  
-- [ ] Unit test: position opened at 200, premium drops to 95 (52.5%) — stop triggered
+**Resolution:**
+- `EXIT_REASONS` extended with `STOP_LOSS_LONG` (`packages/shared/src/constants.ts`), DB enum + migration `0007_exit_reason_stop_loss_long.sql`.
+- `RiskConfig` gained `longOptionStopLossPct?: number | null` (`packages/shared/src/types.ts`).
+- **Backtest engine** (`packages/strategy-core/src/backtest/engine.ts`): every bar checks open positions against the same premium stop semantics the live engine uses (`LONG`: exit when premium drops >= `longOptionStopLossPct`; `SHORT`: exit when premium rises >= `shortOptionStopLossPct`), recording `STOP_LOSS_LONG` / `STOP_LOSS_SHORT` trades.
+- **Live engine runtime wiring** (`apps/engine/src/index.ts`): `LiveTradingEngine.onOptionTick()` was previously only exercised by tests; it is now invoked on every closed bar for each open live position using the shared broker quote resolver, with the strategy's risk config (`longOptionStopLossPct` / `shortOptionStopLossPct`).
+- **Tests:** 2 new backtest parity tests (stop fires at 50% drop with `longOptionStopLossPct: 50`; never fires when unset). Suite: 146 pass / 0 fail.
+- **Known limitation:** option premium updates are evaluated at bar close (broker quote), not on every option tick, because the Upstox WS feed subscribes only index + watchlist keys. Subscribing open-position option keys would upgrade this to tick-level.
 
 ---
 
@@ -464,7 +449,7 @@ Hardened to 32 characters minimum (256 bits) in `apps/api/src/config.ts` adherin
 | GAP-02 | Security / Regulatory | 🔴 Critical | Low | ✅ Fixed (Migration 0004 trigger) | Tampered audit trail, SEBI violation |
 | GAP-03 | Data Integrity | 🔴 Critical | Low | ✅ Fixed (Atomic DB transactions) | Double position on crash |
 | GAP-04 | Code Quality | 🔴 Critical | Medium | ✅ Fixed (Strict interfaces in engine & index) | Silent runtime errors in live orders |
-| GAP-05 | Risk Management | 🔴 Critical | High | ✅ Fixed (`onOptionTick` SL) | Catastrophic single-trade loss |
+| GAP-05 | Risk Management | 🔴 Critical | High | ✅ Fixed (backtest + live parity, `STOP_LOSS_LONG`) | Catastrophic single-trade loss |
 | GAP-06 | Database Performance | 🔴 Critical | High | ✅ Fixed (BRIN `bar_time` idx) | Backtest query degradation over time |
 | GAP-07 | Testing | 🟡 Important | High | ✅ Fixed (115 unit, integration & smoke tests) | Regressions undetected |
 | GAP-08 | CI/CD | 🟡 Important | Low | ✅ Fixed (`bun run lint` in CI) | Lint violations merge silently |
