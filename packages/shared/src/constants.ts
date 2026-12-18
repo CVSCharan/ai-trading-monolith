@@ -118,6 +118,9 @@ export const DEFAULT_COST_CONFIG = {
   slippageSpreadFraction: 0.5,
 } as const;
 
+/** Flat round-trip cost the paper-trading book charges per close (API and UI must agree). */
+export const PAPER_CLOSE_COST_INR = 40;
+
 // API rate limits
 export const RATE_LIMITS = {
   auth: { requests: 10, window: '1m' },

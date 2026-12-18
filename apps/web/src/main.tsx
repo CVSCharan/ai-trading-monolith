@@ -5,6 +5,8 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { Toaster } from './components/ui/toaster';
 import { toast } from './components/ui/use-toast';
+import { EffectsPreferenceProvider } from './context/EffectsPreferenceContext';
+import { TradingModeProvider } from './context/TradingModeContext';
 import './index.css';
 
 const queryClient = new QueryClient({
@@ -31,8 +33,12 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <App />
-        <Toaster />
+        <EffectsPreferenceProvider>
+          <TradingModeProvider>
+            <App />
+            <Toaster />
+          </TradingModeProvider>
+        </EffectsPreferenceProvider>
       </BrowserRouter>
     </QueryClientProvider>
   </React.StrictMode>

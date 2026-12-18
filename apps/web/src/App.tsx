@@ -7,6 +7,7 @@ import { InitialLoader } from './components/ui/InitialLoader';
 import { SkeletonMetricCard, SkeletonTable } from './components/ui/skeleton';
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const DeskPage = lazy(() => import('./pages/DeskPage').then((m) => ({ default: m.DeskPage })));
 const MarketPulsePage = lazy(() => import('./pages/MarketPulsePage').then((m) => ({ default: m.MarketPulsePage })));
 const BotControlPage = lazy(() => import('./pages/BotControlPage').then((m) => ({ default: m.BotControlPage })));
 const OptionChainPage = lazy(() => import('./pages/OptionChainPage').then((m) => ({ default: m.OptionChainPage })));
@@ -57,6 +58,7 @@ export function App() {
                   <Suspense fallback={<PageSuspenseFallback />}>
                     <Routes>
                       <Route path="/" element={<DashboardPage />} />
+                      <Route path="/desk" element={<DeskPage />} />
                       <Route path="/pulse" element={<MarketPulsePage />} />
                       <Route path="/bot" element={<BotControlPage />} />
                       <Route path="/option-chain" element={<OptionChainPage />} />

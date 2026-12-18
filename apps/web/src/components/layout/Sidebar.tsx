@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Layers,
+  LayoutDashboard,
   LineChart,
   Lock,
   Newspaper,
@@ -41,6 +42,7 @@ export const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     title: 'Desk',
     items: [
       { to: '/', label: 'Dashboard', icon: Activity, demoAllowed: true },
+      { to: '/desk', label: 'Trading Desk', icon: LayoutDashboard, demoAllowed: true },
       { to: '/pulse', label: 'Market Pulse & AI', icon: Newspaper, demoAllowed: true },
       { to: '/bot', label: 'Bot Control', icon: Bot, demoAllowed: true },
       { to: '/option-chain', label: 'Option Chain', icon: Layers, demoAllowed: true },
@@ -85,6 +87,7 @@ export const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
           { to: '/settings/brokers', label: 'Brokers (Groww & Upstox)' },
           { to: '/settings/risk', label: 'Risk Guardrails' },
           { to: '/settings/security', label: 'Security & 2FA' },
+          { to: '/settings/appearance', label: 'Appearance & Effects' },
         ],
       },
     ],
@@ -206,6 +209,7 @@ export function Sidebar({
                           onCloseMobile();
                         }}
                         aria-label={collapsed ? label : undefined}
+                        aria-current={active ? 'page' : undefined}
                         className={cn(
                           'flex flex-1 min-w-0 items-center rounded-xl py-2 text-sm transition-colors border',
                           collapsed ? 'justify-center px-2' : 'gap-3 px-3',
@@ -243,6 +247,7 @@ export function Sidebar({
                               key={sub.to}
                               to={sub.to}
                               onClick={onCloseMobile}
+                              aria-current={subActive ? 'page' : undefined}
                               className={cn(
                                 'block rounded-lg px-2.5 py-1.5 text-xs transition-colors truncate',
                                 subActive

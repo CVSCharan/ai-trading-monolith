@@ -1,6 +1,7 @@
 import { Elysia } from 'elysia';
 import { z } from 'zod';
 import { and, desc, eq, isNull } from 'drizzle-orm';
+import { PAPER_CLOSE_COST_INR } from '@groww-trading/shared';
 import { db } from '../db';
 import {
   engineCommands,
@@ -266,7 +267,7 @@ export const paperTradingRoutes = new Elysia({ prefix: '/api/paper' })
       pos.side === 'LONG'
         ? (exitPrice - entryPrice) * pos.quantity
         : (entryPrice - exitPrice) * pos.quantity;
-    const costs = 40;
+    const costs = PAPER_CLOSE_COST_INR;
     const netPnl = grossPnl - costs;
 
     await db

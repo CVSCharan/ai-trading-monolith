@@ -221,45 +221,87 @@ export async function refreshWatchlistNews(userId: string): Promise<{ inserted: 
     new Set(['NIFTY', 'BANKNIFTY', ...userWatchlist.map((w) => w.symbol.toUpperCase())])
   );
 
-  let inserted = 0;
-
-  for (const feed of RSS_FEEDS) {
-    try {
+  // Fetch all RSS feeds in parallel so slow feeds never block the request past proxy timeouts
+  const feedResults = await Promise.allSettled(
+    RSS_FEEDS.map(async (feed) => {
       const res = await fetch(feed.url, {
         headers: { 'User-Agent': 'AI-Trader-Monolith/1.0' },
-        signal: AbortSignal.timeout(6_000),
+        signal: AbortSignal.timeout(5_000),
       });
-      if (!res.ok) continue;
+      if (!res.ok) return [];
       const xml = await res.text();
-      const parsedItems = parseRssItems(xml, feed.source);
+      return parseRssItems(xml, feed.source).map((item) => ({ ...item, source: feed.source }));
+    })
+  );
 
-      for (const item of parsedItems) {
+  const rawItems: Array<{ title: string; summary: string; url: string; publishedAt: Date; source: string }> = [];
+  const seenUrls = new Set<string>();
+  for (let i = 0; i < feedResults.length; i++) {
+    const result = feedResults[i]!;
+    if (result.status === 'fulfilled') {
+      for (const item of result.value) {
+        if (!seenUrls.has(item.url)) {
+          seenUrls.add(item.url);
+          rawItems.push(item);
+        }
+      }
+    } else {
+      logger.warn({ err: result.reason, source: RSS_FEEDS[i]?.source }, 'Failed fetching RSS feed');
+    }
+  }
+
+  let inserted = 0;
+  if (rawItems.length > 0) {
+    // Classify with a bounded worker pool: deterministic is instant, but the LLM
+    // path must not fan out one request per headline (provider rate limits).
+    const CLASSIFY_CONCURRENCY = 6;
+    const results: Array<{
+      symbol: string | null;
+      title: string;
+      summary: string;
+      source: string;
+      url: string;
+      publishedAt: Date;
+      sentiment: AnalyzedNewsItem['sentiment'];
+      impactLevel: AnalyzedNewsItem['impactLevel'];
+      eventType: AnalyzedNewsItem['eventType'];
+      aiRationale: string;
+      suggestedRegime: string;
+    }> = [];
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < rawItems.length) {
+        const item = rawItems[cursor]!;
+        cursor += 1;
         const matchedSymbol = matchWatchlistSymbol(`${item.title} ${item.summary}`, pinnedSymbols);
         const analysis = await classifyHeadlineWithOptionalLLM(item.title, item.summary, matchedSymbol);
-
-        const rows = await db
-          .insert(marketNews)
-          .values({
-            symbol: matchedSymbol,
-            title: item.title,
-            summary: item.summary,
-            source: feed.source,
-            url: item.url,
-            publishedAt: item.publishedAt,
-            sentiment: analysis.sentiment,
-            impactLevel: analysis.impactLevel,
-            eventType: analysis.eventType,
-            aiRationale: analysis.aiRationale,
-            suggestedRegime: analysis.suggestedRegime,
-          })
-          .onConflictDoNothing({ target: marketNews.url })
-          .returning({ id: marketNews.id });
-
-        inserted += rows.length;
+        results.push({
+          symbol: matchedSymbol,
+          title: item.title,
+          summary: item.summary,
+          source: item.source,
+          url: item.url,
+          publishedAt: item.publishedAt,
+          sentiment: analysis.sentiment,
+          impactLevel: analysis.impactLevel,
+          eventType: analysis.eventType,
+          aiRationale: analysis.aiRationale,
+          suggestedRegime: analysis.suggestedRegime,
+        });
       }
-    } catch (err) {
-      logger.warn({ err, source: feed.source }, 'Failed fetching RSS feed');
-    }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(CLASSIFY_CONCURRENCY, rawItems.length) }, () => worker())
+    );
+    const valuesToInsert = results;
+
+    const rows = await db
+      .insert(marketNews)
+      .values(valuesToInsert)
+      .onConflictDoNothing({ target: marketNews.url })
+      .returning({ id: marketNews.id });
+
+    inserted = rows.length;
   }
 
   const brief = await generateAndStoreMarketBrief(userId, pinnedSymbols);

@@ -5,7 +5,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        'rounded-xl border border-slate-800/90 bg-slate-900/75 text-slate-100 shadow-sm backdrop-blur-sm',
+        'ui-card rounded-xl border border-slate-800/90 bg-slate-900/75 text-slate-100 shadow-sm backdrop-blur-sm',
         className
       )}
       {...props}
@@ -14,7 +14,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
 }
 
 export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('flex flex-col space-y-1 p-5 pb-3', className)} {...props} />;
+  return <div className={cn('ui-card-header flex flex-col space-y-1 p-5 pb-3', className)} {...props} />;
 }
 
 export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
@@ -28,5 +28,5 @@ export function CardDescription({ className, ...props }: HTMLAttributes<HTMLPara
 }
 
 export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('p-5 pt-2', className)} {...props} />;
+  return <div className={cn('ui-card-content p-5 pt-2', className)} {...props} />;
 }
