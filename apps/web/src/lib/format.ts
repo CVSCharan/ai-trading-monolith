@@ -19,6 +19,9 @@ const plain2 = new Intl.NumberFormat('en-IN', {
 });
 
 export function toNumber(value: unknown, fallback = 0): number {
+  // Nullish must take the fallback: Number(null) === 0 and Number('') === 0
+  // would silently turn missing data into a real zero.
+  if (value === null || value === undefined || value === '') return fallback;
   const n = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(n) ? n : fallback;
 }

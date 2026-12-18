@@ -1,6 +1,6 @@
 // SortableTable — accessible sorting for TableHead with aria-sort (UX-10).
-// Usage:
-//   <SortableTable columns={[{ key, label, className?, sortable? }]} rows={...} onSort={...} />
+// The comparator/toggle logic is exported as pure functions so it can be
+// unit-tested without a DOM; `useTableSort` is the thin React wrapper.
 
 import React from 'react';
 
@@ -50,6 +50,53 @@ export function SortableHeaderCell<K extends string>({
   );
 }
 
+/**
+ * Pure, stable sort used by the table hook. Nullish values always sink to the
+ * bottom regardless of direction; numbers compare numerically, everything else
+ * falls back to a locale-aware string compare.
+ */
+export function sortRows<R, K extends string>(
+  rows: R[],
+  sortKey: K | null,
+  sortDir: 'asc' | 'desc',
+  get: (row: R, key: K) => number | string | null | undefined
+): R[] {
+  if (!sortKey) return rows;
+  const dir = sortDir === 'asc' ? 1 : -1;
+  const copy = [...rows];
+  copy.sort((a, b) => {
+    const av = get(a, sortKey);
+    const bv = get(b, sortKey);
+    if (av == null && bv == null) return 0;
+    if (av == null) return 1;
+    if (bv == null) return -1;
+    if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * dir;
+    return String(av).localeCompare(String(bv)) * dir;
+  });
+  return copy;
+}
+
+/** Next sort state when a column header is clicked: new column -> asc, same column -> toggle. */
+export function nextSortState<K extends string>(
+  current: { sortKey: K | null; sortDir: 'asc' | 'desc' },
+  clicked: K
+): { sortKey: K; sortDir: 'asc' | 'desc' } {
+  if (current.sortKey === clicked) {
+    return { sortKey: clicked, sortDir: current.sortDir === 'asc' ? 'desc' : 'asc' };
+  }
+  return { sortKey: clicked, sortDir: 'asc' };
+}
+
+/** Human/screen-reader announcement for the active sort. */
+export function sortAnnouncement<K extends string>(
+  columns: SortableColumn<K>[],
+  sortKey: K | null,
+  sortDir: 'asc' | 'desc'
+): string {
+  if (!sortKey) return '';
+  return `Sorted by ${String(columns.find((c) => c.key === sortKey)?.label ?? sortKey)} ${sortDir}`;
+}
+
 /** Shared row/column sorter + toggle logic (stable: returns a new array only when changed). */
 export function useTableSort<K extends string, R>(
   rows: R[],
@@ -59,54 +106,35 @@ export function useTableSort<K extends string, R>(
     /** Columns that may be toggled; others keep rows in original order. */
     columns: SortableColumn<K>[];
   }
-  ): {
-    sorted: R[];
-    columns: SortableColumn<K>[];
-    sortKey: K | null;
-    sortDir: 'asc' | 'desc';
-    onSort: (key: K) => void;
-    announcement: string;
-  } {
+): {
+  sorted: R[];
+  columns: SortableColumn<K>[];
+  sortKey: K | null;
+  sortDir: 'asc' | 'desc';
+  onSort: (key: K) => void;
+  announcement: string;
+} {
   const [sortKey, setSortKey] = React.useState<K | null>(null);
   const [sortDir, setSortDir] = React.useState<'asc' | 'desc'>('asc');
 
   const onSort = React.useCallback(
     (key: K) => {
-      if (sortKey === key) {
-        // Clicking the active column toggles direction.
-        setSortDir((prevDir) => (prevDir === 'asc' ? 'desc' : 'asc'));
-      } else {
-        // First click on a column sorts ascending.
-        setSortKey(key);
-        setSortDir('asc');
-      }
+      const next = nextSortState({ sortKey, sortDir }, key);
+      setSortKey(next.sortKey);
+      setSortDir(next.sortDir);
     },
-    [sortKey]
+    [sortKey, sortDir]
   );
 
   // Destructure so the memo depends on stable values, not the caller's fresh options object.
   const { get, columns } = options;
 
-  const sorted = React.useMemo(() => {
-    if (!sortKey) return rows;
-    const dir = sortDir === 'asc' ? 1 : -1;
-    const copy = [...rows];
-    copy.sort((a, b) => {
-      const av = get(a, sortKey);
-      const bv = get(b, sortKey);
-      if (av == null && bv == null) return 0;
-      if (av == null) return 1;
-      if (bv == null) return -1;
-      if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * dir;
-      return String(av).localeCompare(String(bv)) * dir;
-    });
-    return copy;
-  }, [rows, sortKey, sortDir, get]);
+  const sorted = React.useMemo(
+    () => sortRows(rows, sortKey, sortDir, get),
+    [rows, sortKey, sortDir, get]
+  );
 
-  // Announcement text for an aria-live region owned by the caller.
-  const announcement = sortKey
-    ? `Sorted by ${String(columns.find((c) => c.key === sortKey)?.label ?? sortKey)} ${sortDir}`
-    : '';
+  const announcement = sortAnnouncement(columns, sortKey, sortDir);
 
   return { sorted, columns, sortKey, sortDir, onSort, announcement };
 }
