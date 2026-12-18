@@ -162,6 +162,13 @@ The schema comment explicitly notes *"Partitioned by month in production"* but n
 - [ ] `candles_resampled` partitioned the same way  
 - [ ] Backtest query for 90-day range executes partition pruning (verify with `EXPLAIN ANALYZE`)
 
+**Decision record (2026-12-18):** BRIN index on `bar_time` is the accepted mitigation for now, not
+partitioning. Rationale: candles are append-only and time-ordered, which is the ideal BRIN case, and
+partition management (monthly DDL, index recreation, migration of existing rows) costs more than the
+BRIN index until the table crosses roughly tens of millions of rows. Revisit when
+`pg_total_relation_size('candles_1m')` exceeds ~10 GB or a 90-day backtest query exceeds ~2 s;
+at that point do the range partitioning above. Status recorded as "mitigated", not "fixed".
+
 ---
 
 ## 🟡 IMPORTANT GAPS — Should fix for production quality
@@ -451,7 +458,7 @@ Hardened to 32 characters minimum (256 bits) in `apps/api/src/config.ts` adherin
 | GAP-04 | Code Quality | 🔴 Critical | Medium | ✅ Fixed (Strict interfaces in engine & index) | Silent runtime errors in live orders |
 | GAP-05 | Risk Management | 🔴 Critical | High | ✅ Fixed (backtest + live parity, `STOP_LOSS_LONG`) | Catastrophic single-trade loss |
 | GAP-06 | Database Performance | 🔴 Critical | High | ✅ Fixed (BRIN `bar_time` idx) | Backtest query degradation over time |
-| GAP-07 | Testing | 🟡 Important | High | ✅ Fixed (115 unit, integration & smoke tests) | Regressions undetected |
+| GAP-07 | Testing | 🟡 Important | High | ✅ Fixed (unit, integration, API smoke + Playwright E2E smoke) | Regressions undetected |
 | GAP-08 | CI/CD | 🟡 Important | Low | ✅ Fixed (`bun run lint` in CI) | Lint violations merge silently |
 | GAP-09 | Security / Infrastructure | 🟡 Important | Low | ✅ Fixed (Non-root + HEALTHCHECK) | Root container exploitation |
 | GAP-10 | Infrastructure | 🟡 Important | Medium | ✅ Fixed (`apps/engine/Dockerfile`) | Static IP compliance risk |
