@@ -26,6 +26,7 @@ import { useThreeEffects } from '../context/EffectsPreferenceContext';
 import { ModeToggle } from '../components/ui/mode-toggle';
 import { fetchJson } from '../lib/api';
 import { formatINR2, formatSignedINR, pnlTone, toNumber } from '../lib/format';
+import { PAPER_CLOSE_COST_INR } from '@groww-trading/shared';
 
 type DeskTab = 'positions' | 'orders' | 'history' | 'holdings';
 
@@ -582,11 +583,11 @@ export function DeskPage() {
                         closing.side === 'SHORT'
                           ? (entry - exit) * closing.quantity
                           : (exit - entry) * closing.quantity;
-                      return formatSignedINR(gross - 40);
+                      return formatSignedINR(gross - PAPER_CLOSE_COST_INR);
                     })()
                   : '—'}
               </span>{' '}
-              (includes the ₹40 simulated cost buffer the API applies)
+              (includes the ₹{PAPER_CLOSE_COST_INR} simulated cost buffer the API applies)
             </p>
           </div>
           <DialogFooter>

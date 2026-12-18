@@ -36,12 +36,13 @@ export function SortableHeaderCell<K extends string>({
           type="button"
           onClick={() => onSort(column.key)}
           className="inline-flex items-center gap-1 text-left font-medium uppercase tracking-wider"
-          aria-label={`Sort by ${String(column.label).toLowerCase()} ${
-            dir === 'asc' ? 'ascending' : 'descending'
-          }`}
         >
           {column.label}
-          {active && <span aria-hidden="true">{dir === 'asc' ? '▲' : '▼'}</span>}
+          {active && (
+            <span aria-hidden="true" className="text-[9px]">
+              {dir === 'asc' ? '▲' : '▼'}
+            </span>
+          )}
         </button>
       ) : (
         column.label

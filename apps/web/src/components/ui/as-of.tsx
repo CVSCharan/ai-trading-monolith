@@ -5,7 +5,13 @@ import { cn } from '../../lib/utils';
  * AsOf — shows how recently a data source was updated, so users can tell
  * fresh from stale data. Re-renders only when the displayed label changes
  * (not every second), and honours `prefers-reduced-motion`.
+ *
+ * The label granularity is seconds/minutes/hours, so a 500ms interval is
+ * plenty: it catches every visible label change without a per-frame
+ * requestAnimationFrame loop.
  */
+const TICK_MS = 500;
+
 export function AsOf({
   timestamp,
   className,
@@ -19,21 +25,23 @@ export function AsOf({
   const labelRef = useRef<string | null>(null);
 
   useEffect(() => {
-    let raf = 0;
-
     const render = () => {
       const next = formatAge(timestamp);
       if (next !== labelRef.current) {
         labelRef.current = next;
         setLabel(next);
       }
-      if (timestamp !== undefined && timestamp !== null) {
-        raf = requestAnimationFrame(render);
-      }
     };
 
+    if (timestamp === undefined || timestamp === null) {
+      render(); // render once for the fallback, then stop
+      labelRef.current = formatAge(timestamp);
+      return;
+    }
+
     render();
-    return () => cancelAnimationFrame(raf);
+    const timer = setInterval(render, TICK_MS);
+    return () => clearInterval(timer);
   }, [timestamp]);
 
   return (
