@@ -34,7 +34,7 @@ The platform adheres to institutional fintech engineering and SEBI/NSE Circular 
   - Parameterized Drizzle ORM queries (no SQL injection vectors), Better Auth + TOTP 2FA, AES-256-GCM encrypted broker secrets, and immutable append-only `audit_logs`.
 - **Remaining Optional / Phase 2 Enhancements (Non-Blocking):**
   1. **Engine-Side Kronos AI Confluence & Kaggle Fine-Tuning:** `KRONOS_API_URL` is wired for Market Pulse (`GET /api/ai/forecast`), while Kaggle `T4 × 2` NSE training (`scripts/backfill-nse-candles.ts` + `services/kronos-api/kaggle_finetune_nse.py`) and engine-side entry filtering await Upstox KYC approval.
-  2. **Browser E2E Suite (`GAP-07`):** Backend/API smoke and engine integration tests cover 122 tests across 33 files; automated Playwright browser E2E tests remain an optional addition.
+  2. **Browser E2E Suite (`GAP-07`):** Backend/API smoke and engine integration tests plus a Playwright smoke suite (`apps/web/e2e`, E2E-001: auth entry + routing guards, 9 tests). Deeper authenticated browser flows remain an optional addition.
   3. **Optional n8n / News Brief Webhook Fan-Out:** `apps/engine` (`AlertingService`) sends webhooks to `ALERT_WEBHOOK_URL` / Telegram; `apps/api` (`news-scheduler.ts`) can optionally forward `08:30` / `15:35` briefs to `ALERT_WEBHOOK_URL` (see [docs/n8n-and-next-phases-plan.md](./n8n-and-next-phases-plan.md)).
 
 ---
