@@ -22,6 +22,8 @@ import { Input } from '../components/ui/input';
 import { Select } from '../components/ui/select';
 import { SkeletonMetricCard, SkeletonTable } from '../components/ui/skeleton';
 import { QueryErrorState } from '../components/ui/query-feedback';
+import { FlashNumber } from '../components/ui/flash-number';
+import { useThreeEffects } from '../context/EffectsPreferenceContext';
 import { fetchJson } from '../lib/api';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { formatINR2, toNumber } from '../lib/format';
@@ -64,6 +66,7 @@ function getNextTuesdayIST(): string {
 }
 
 export function OptionChainPage() {
+  const { compactDensity } = useThreeEffects();
   const [instrumentKey, setInstrumentKey] = useState(UNDERLYINGS[0].key);
   const [expiryDate, setExpiryDate] = useState(getNextTuesdayIST);
   const [selected, setSelected] = useState<SelectedLeg | null>(null);
@@ -116,7 +119,7 @@ export function OptionChainPage() {
   }, [atmStrike, expiryDate, instrumentKey]);
 
   return (
-    <div className="space-y-5">
+    <div className={compactDensity ? 'density-compact space-y-4' : 'space-y-5'}>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="text-xl font-semibold tracking-tight text-white flex items-center gap-2">
@@ -274,8 +277,11 @@ export function OptionChainPage() {
                         </TableCell>
                         <TableCell className="text-right font-mono tabular-nums text-xs">{row.call?.iv?.toFixed(1) ?? '—'}</TableCell>
                         <TableCell className="text-right font-mono tabular-nums text-xs">{row.call?.delta?.toFixed(2) ?? '—'}</TableCell>
-                        <TableCell className="text-right font-mono tabular-nums font-semibold text-rose-400">
-                          ₹{row.call?.ltp?.toFixed(2) ?? '—'}
+                        <TableCell className="text-right font-semibold text-rose-400">
+                          <FlashNumber
+                            value={row.call?.ltp}
+                            formatted={row.call?.ltp != null ? `₹${row.call.ltp.toFixed(2)}` : '—'}
+                          />
                         </TableCell>
                         <TableCell className="text-center font-mono tabular-nums font-bold text-white bg-slate-900/70">
                           <span className="inline-flex items-center gap-1.5">
@@ -283,8 +289,11 @@ export function OptionChainPage() {
                             {row.strikePrice}
                           </span>
                         </TableCell>
-                        <TableCell className="text-right font-mono tabular-nums font-semibold text-emerald-400">
-                          ₹{row.put?.ltp?.toFixed(2) ?? '—'}
+                        <TableCell className="text-right font-semibold text-emerald-400">
+                          <FlashNumber
+                            value={row.put?.ltp}
+                            formatted={row.put?.ltp != null ? `₹${row.put.ltp.toFixed(2)}` : '—'}
+                          />
                         </TableCell>
                         <TableCell className="text-right font-mono tabular-nums text-xs">{row.put?.delta?.toFixed(2) ?? '—'}</TableCell>
                         <TableCell className="text-right font-mono tabular-nums text-xs">{row.put?.iv?.toFixed(1) ?? '—'}</TableCell>
