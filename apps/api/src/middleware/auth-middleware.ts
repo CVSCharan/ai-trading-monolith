@@ -36,13 +36,13 @@ export const authPlugin = new Elysia({ name: 'auth-plugin' }).derive(
           .from(userProfiles)
           .where(eq(userProfiles.userId, user.id))
           .limit(1);
-        role = profile?.role ?? 'SUPER_ADMIN';
+        role = profile?.role ?? 'DEMO';
       }
       return {
         userId: user?.id ?? null,
-        userRole: role ?? 'SUPER_ADMIN',
+        userRole: role ?? 'DEMO',
         sessionId: session.session?.id ?? null,
-        sessionUser: user ? { ...user, role: role ?? 'SUPER_ADMIN' } : null,
+        sessionUser: user ? { ...user, role: role ?? 'DEMO' } : null,
       };
     } catch (err) {
       logger.warn({ err }, 'Failed to resolve Better Auth session');

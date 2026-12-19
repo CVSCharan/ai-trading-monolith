@@ -36,8 +36,9 @@ const StartPaperSchema = z.object({
 
 export const paperTradingRoutes = new Elysia({ prefix: '/api/paper' })
   .use(authPlugin)
-  .post('/start', async ({ body, userId, set }) => {
+  .post('/start', async ({ body, userId, userRole, set }) => {
     if (!requireAuth(userId, set)) return { error: 'Unauthorized' };
+    if (!requireRole(userRole, 'SUPER_ADMIN', set)) return { error: 'Forbidden: SUPER_ADMIN only' };
 
     const parsed = StartPaperSchema.safeParse(body);
     if (!parsed.success) {
@@ -83,8 +84,9 @@ export const paperTradingRoutes = new Elysia({ prefix: '/api/paper' })
     set.status = 202;
     return { commandId: cmd?.id, status: 'pending' };
   })
-  .post('/stop', async ({ userId, set }) => {
+  .post('/stop', async ({ userId, userRole, set }) => {
     if (!requireAuth(userId, set)) return { error: 'Unauthorized' };
+    if (!requireRole(userRole, 'SUPER_ADMIN', set)) return { error: 'Forbidden: SUPER_ADMIN only' };
 
     const [cmd] = await db
       .insert(engineCommands)
