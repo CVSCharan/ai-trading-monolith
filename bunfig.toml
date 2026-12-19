@@ -1,0 +1,5 @@
+# Component tests (apps/web) need a DOM before Testing Library is imported.
+# Preloaded for every `bun test` run; node-only tests are unaffected unless
+# they specifically branch on `typeof window`, which the suite verifies.
+[test]
+preload = ["./apps/web/test/dom-preload.ts"]
