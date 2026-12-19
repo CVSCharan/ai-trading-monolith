@@ -1,0 +1,119 @@
+# Static-IP VPS Deployment Runbook
+
+Step-by-step rollout of `apps/api` + `apps/engine` onto a dedicated static-IP VPS
+(Hostinger / Excloud / any Ubuntu host), with `apps/web` on Vercel and Postgres on Neon.
+
+> Prereqs: broker accounts (Groww TOTP + Upstox OAuth), a Neon database and a Vercel project.
+> Env var names are authoritative in [production-checklist.md](./production-checklist.md).
+
+---
+
+## Phase 0 · Decide the split
+
+| Component | Where | Why |
+|---|---|---|
+| `apps/web` | Vercel | Static SPA, edge CDN |
+| `apps/api` | VPS (or any long-running host) | Stateful sessions, rate limiting, cron |
+| `apps/engine` | **VPS with static IP** | NSE INSP77559: order APIs must come from a pre-registered IP |
+| Postgres | Neon | Managed, branching, backups |
+
+One VPS can host both `api` and `engine` via `docker-compose.prod.yml`, and the VPS public IP
+is the one you register with the brokers. If you separate them, the **engine** host's IP is the one
+that must be registered.
+
+## Phase 1 · Provision the VPS
+
+1. Create an Ubuntu 22.04/24.04 (or equivalent) instance, 2 vCPU / 4 GB RAM minimum.
+   `apps/engine` holds a long-lived market-data WebSocket plus the API process.
+2. Note the **public IPv4**: this is the static IP for the brokers.
+3. SSH in and harden the box:
+   ```bash
+   apt-get update && apt-get upgrade -y
+   ufw default deny incoming && ufw allow 22/tcp && ufw allow 80,443/tcp
+   ufw enable
+   ```
+   Never expose 3000/3001 publicly: `docker-compose.prod.yml` already binds the engine to
+   `127.0.0.1:3001`.
+4. Install Docker:
+   ```bash
+   curl -fsSL https://get.docker.com | sh
+   ```
+
+## Phase 2 · Register the static IP with the brokers
+
+- **Groww Developer Console**: add the VPS public IP to the allowed API origins.
+- **Upstox**: register the same IP in the app settings before generating OAuth tokens.
+- Buy/sell calls from any other IP are rejected by design (NSE circular INSP77559).
+
+## Phase 3 · Configure secrets
+
+1. Clone the repo on the VPS and create `.env` from `.env.example`.
+2. Generate the required secrets:
+   ```bash
+   # 64-hex AES-256-GCM master key
+   openssl rand -hex 32            # -> ENCRYPTION_MASTER_KEY
+   openssl rand -base64 32         # -> BETTER_AUTH_SECRET (32+ chars)
+   ```
+3. Fill in every value listed under "apps/api" and "apps/engine" in
+   [production-checklist.md](./production-checklist.md), including `DATABASE_URL` (Neon,
+   `sslmode=require`), `UPSTASH_REDIS_REST_URL`/`TOKEN`, `GROWW_TOTP_*`, `UPSTOX_*`, broker names,
+   and `FRONTEND_URL`/`BETTER_AUTH_URL` pointing at your real domains.
+4. Keep `ENABLE_LIVE_TRADING=false` until Phase 8.
+
+## Phase 4 · Validate configuration
+
+```bash
+bun x scripts/preflight-check.ts   # or: bun run scripts/preflight-check.ts
+```
+Fix every red check (DB reachability, master-key length, auth entropy, Redis, leader-lock flags)
+before continuing. Do not deploy past a failing preflight.
+
+## Phase 5 · Database
+
+```bash
+bun run db:migrate   # applies Drizzle migrations to Neon
+bun run db:seed     # instruments, strategy templates, cost config, admin operator
+```
+Change the seeded admin password immediately after first login.
+
+## Phase 6 · Build and start
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml ps
+```
+Both `api` and `engine` should report healthy (`/health` on 3000, `/ready` on 3001).
+
+## Phase 7 · Put TLS in front
+
+Put Caddy or Nginx on the VPS (or a Cloudflare Tunnel) terminating HTTPS for
+`api.<domain>` and reverse-proxying to `127.0.0.1:3000`. Set `BETTER_AUTH_URL` to that HTTPS URL
+and `VITE_API_URL` to it on Vercel, then redeploy the web app.
+
+## Phase 8 · Smoke test and paper burn-in
+
+```bash
+API_URL=https://api.<domain> ENGINE_URL=https://engine.<domain> bun run scripts/smoke-test.ts
+```
+Then run multi-day paper trading with `ENABLE_LIVE_TRADING=false` and watch:
+- engine heartbeat (`/ready`) and the watchdog banner staying green
+- broker reconciliation logs on every restart (`RECONCILE_ON_START=true`)
+- fills/positions matching broker statements end-of-day
+
+## Phase 9 · Go live (only after burn-in is clean)
+
+1. Set `ENABLE_LIVE_TRADING=true` in `.env` on the host: the order routes refuse to place
+   broker orders unless it is true, as an extra hard stop.
+2. Enable with operator TOTP step-up in the UI (calls `POST /api/live/enable`).
+3. Start small: 1 lot, tight risk caps in Settings → Risk Guardrails.
+4. Know the kill switch: `POST /api/live/emergency-stop` cancels pending orders and squares off
+   with protected limit orders.
+
+## Rollback
+
+```bash
+docker compose -f docker-compose.prod.yml down          # stop
+docker compose -f docker-compose.prod.yml up -d --build # previous image/tag
+```
+Positions survive restarts (they live in Postgres and the broker). Restoring old `.env` values is
+enough to disable live trading (`ENABLE_LIVE_TRADING=false`).
