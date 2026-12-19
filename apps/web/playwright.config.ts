@@ -11,6 +11,8 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './e2e',
+  // Named *.e2e.ts (not *.spec.ts) so Bun's unit runner never discovers them.
+  testMatch: '**/*.e2e.ts',
   fullyParallel: true,
   // Vite compiles routes on demand; give cold parallel workers room to settle.
   expect: { timeout: 15_000 },
