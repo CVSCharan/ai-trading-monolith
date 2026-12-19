@@ -17,6 +17,7 @@ import { QueryErrorState } from '../components/ui/query-feedback';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { AsOf } from '../components/ui/as-of';
+import { FlashNumber } from '../components/ui/flash-number';
 import { SkeletonTable } from '../components/ui/skeleton';
 import { useTableSort, SortableHeaderCell } from '../components/ui/sortable-table';
 import { toast } from '../components/ui/use-toast';
@@ -252,24 +253,24 @@ export function DeskPage() {
         <Card>
           <CardContent className="pt-4 text-xs">
             <div className="text-slate-400">Paper Cash</div>
-            <div className="mt-1 font-mono text-base font-semibold text-white">
-              {formatINR2(portfolio?.cashBalance)}
+            <div className="mt-1 text-base font-semibold text-white">
+              <FlashNumber value={portfolio ? toNumber(portfolio.cashBalance) : null} formatted={formatINR2(portfolio?.cashBalance)} />
             </div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4 text-xs">
             <div className="text-slate-400">Paper Total Value</div>
-            <div className="mt-1 font-mono text-base font-semibold text-sky-300">
-              {formatINR2(portfolio?.totalValue)}
+            <div className="mt-1 text-base font-semibold text-sky-300">
+              <FlashNumber value={portfolio ? toNumber(portfolio.totalValue) : null} formatted={formatINR2(portfolio?.totalValue)} />
             </div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4 text-xs">
             <div className="text-slate-400">Paper Day P&amp;L</div>
-            <div className={`mt-1 font-mono text-base font-semibold ${pnlClass(dayPnl)}`}>
-              {formatSignedINR(dayPnl)}
+            <div className={`mt-1 text-base font-semibold ${pnlClass(dayPnl)}`}>
+              <FlashNumber value={dayPnl} formatted={formatSignedINR(dayPnl)} />
             </div>
           </CardContent>
         </Card>
@@ -342,9 +343,11 @@ export function DeskPage() {
                           </TableCell>
                           <TableCell className="text-right font-mono tabular-nums">{pos.quantity}</TableCell>
                           <TableCell className="text-right font-mono tabular-nums">{formatINR2(entry)}</TableCell>
-                          <TableCell className="text-right font-mono tabular-nums">{formatINR2(ltp)}</TableCell>
-                          <TableCell className={`text-right font-mono font-medium tabular-nums ${pnlClass(uPnl)}`}>
-                            {formatSignedINR(uPnl)}
+                          <TableCell className="text-right">
+                            <FlashNumber value={ltp} formatted={formatINR2(ltp)} />
+                          </TableCell>
+                          <TableCell className={`text-right font-medium ${pnlClass(uPnl)}`}>
+                            <FlashNumber value={uPnl} formatted={formatSignedINR(uPnl)} />
                           </TableCell>
                           <TableCell className="text-right">
                             {mode === 'paper' ? (
@@ -532,12 +535,17 @@ export function DeskPage() {
                         <TableCell className="font-mono font-medium text-slate-200">{h.symbol}</TableCell>
                         <TableCell className="text-right font-mono tabular-nums">{h.quantity}</TableCell>
                         <TableCell className="text-right font-mono tabular-nums">{formatINR2(h.avgPrice)}</TableCell>
-                        <TableCell className="text-right font-mono tabular-nums">{formatINR2(h.ltp)}</TableCell>
-                        <TableCell className={`text-right font-mono tabular-nums ${pnlClass(h.dayChangePct)}`}>
-                          {h.dayChangePct >= 0 ? '+' : ''}{h.dayChangePct.toFixed(2)}%
+                        <TableCell className="text-right">
+                          <FlashNumber value={h.ltp} formatted={formatINR2(h.ltp)} />
                         </TableCell>
-                        <TableCell className={`text-right font-mono font-medium tabular-nums ${pnlClass(h.pnl)}`}>
-                          {formatSignedINR(h.pnl)}
+                        <TableCell className={`text-right ${pnlClass(h.dayChangePct)}`}>
+                          <FlashNumber
+                            value={h.dayChangePct}
+                            formatted={`${h.dayChangePct >= 0 ? '+' : ''}${h.dayChangePct.toFixed(2)}%`}
+                          />
+                        </TableCell>
+                        <TableCell className={`text-right font-medium ${pnlClass(h.pnl)}`}>
+                          <FlashNumber value={h.pnl} formatted={formatSignedINR(h.pnl)} />
                         </TableCell>
                       </TableRow>
                     ))}

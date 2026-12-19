@@ -20,7 +20,9 @@ import { Button } from '../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { QueryErrorState } from '../components/ui/query-feedback';
 import { Skeleton, SkeletonChart, SkeletonTable } from '../components/ui/skeleton';
+import { SortableHeaderCell, useTableSort } from '../components/ui/sortable-table';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
+import { useThreeEffects } from '../context/EffectsPreferenceContext';
 import { fetchJson } from '../lib/api';
 
 interface TradeRecord {
@@ -56,9 +58,12 @@ interface RecentTradeItem {
   runName?: string;
 }
 
+type AuditorSortKey = 'tradeNum' | 'runName' | 'optionSymbol' | 'side' | 'entryTime' | 'netPnl';
+
 export function TradeAuditorPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { compactDensity } = useThreeEffects();
 
   // Query single trade chart data
   const {
@@ -100,6 +105,27 @@ export function TradeAuditorPage() {
     queryFn: () => fetchJson<{ trades: RecentTradeItem[] }>('/api/trades/recent', { credentials: 'include' }),
   });
 
+  const trades = recentRes?.trades ?? [];
+  const tradeSort = useTableSort<AuditorSortKey, RecentTradeItem>(trades, {
+    columns: [
+      { key: 'tradeNum', label: 'Trade #', className: 'w-16' },
+      { key: 'runName', label: 'Strategy Run' },
+      { key: 'optionSymbol', label: 'Contract' },
+      { key: 'side', label: 'Direction' },
+      { key: 'entryTime', label: 'Entry (IST)' },
+      { key: 'netPnl', label: 'R-Multiple', className: 'text-right' },
+      { key: 'netPnl', label: 'Net P&L', className: 'text-right' },
+    ],
+    get: (t, key) => {
+      if (key === 'tradeNum') return t.tradeNum;
+      if (key === 'runName') return t.runName ?? '9/21 EMA Run';
+      if (key === 'optionSymbol') return t.optionSymbol;
+      if (key === 'side') return t.side;
+      if (key === 'entryTime') return Date.parse(t.entryTime) || 0;
+      return Number(t.netPnl ?? 0);
+    },
+  });
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft' && adjacent?.prevId) {
@@ -114,10 +140,8 @@ export function TradeAuditorPage() {
 
   // If no trade selected, display Recent Trade Browser & Strategy Verification Directory
   if (!id) {
-    const trades = recentRes?.trades ?? [];
-
     return (
-      <PageFrame pattern="workspace">
+      <PageFrame pattern="workspace" className={compactDensity ? 'density-compact' : undefined}>
         {/* Header Banner */}
         <div className="rounded-2xl border border-sky-500/30 bg-gradient-to-r from-sky-950/40 via-slate-900/90 to-indigo-950/40 p-6 lg:p-8 backdrop-blur-xl shadow-2xl relative overflow-hidden">
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
@@ -185,22 +209,25 @@ export function TradeAuditorPage() {
               </div>
             ) : (
               <div className="overflow-x-auto rounded-xl border border-slate-800">
+                <span className="sr-only" role="status" aria-live="polite">
+                  {tradeSort.announcement}
+                </span>
                 <Table>
                   <TableHeader>
                     <TableRow className="border-slate-800 bg-slate-950/50 hover:bg-slate-950/50">
-                      <TableHead className="w-16">Trade #</TableHead>
-                      <TableHead>Strategy Run</TableHead>
-                      <TableHead>Contract</TableHead>
-                      <TableHead>Direction</TableHead>
-                      <TableHead>Entry (IST)</TableHead>
+                      <SortableHeaderCell column={tradeSort.columns[0]!} sortKey={tradeSort.sortKey} sortDir={tradeSort.sortDir} onSort={tradeSort.onSort} />
+                      <SortableHeaderCell column={tradeSort.columns[1]!} sortKey={tradeSort.sortKey} sortDir={tradeSort.sortDir} onSort={tradeSort.onSort} />
+                      <SortableHeaderCell column={tradeSort.columns[2]!} sortKey={tradeSort.sortKey} sortDir={tradeSort.sortDir} onSort={tradeSort.onSort} />
+                      <SortableHeaderCell column={tradeSort.columns[3]!} sortKey={tradeSort.sortKey} sortDir={tradeSort.sortDir} onSort={tradeSort.onSort} />
+                      <SortableHeaderCell column={tradeSort.columns[4]!} sortKey={tradeSort.sortKey} sortDir={tradeSort.sortDir} onSort={tradeSort.onSort} />
                       <TableHead>Exit (IST)</TableHead>
-                      <TableHead className="text-right">R-Multiple</TableHead>
-                      <TableHead className="text-right">Net P&amp;L</TableHead>
+                      <SortableHeaderCell column={tradeSort.columns[5]!} sortKey={tradeSort.sortKey} sortDir={tradeSort.sortDir} onSort={tradeSort.onSort} />
+                      <SortableHeaderCell column={tradeSort.columns[6]!} sortKey={tradeSort.sortKey} sortDir={tradeSort.sortDir} onSort={tradeSort.onSort} />
                       <TableHead className="text-right">Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {trades.map((t) => {
+                    {tradeSort.sorted.map((t) => {
                       const net = Number(t.netPnl ?? 0);
                       const isProfit = net >= 0;
 

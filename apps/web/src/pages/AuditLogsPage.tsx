@@ -11,6 +11,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { Input } from '../components/ui/input';
 import { SkeletonTable } from '../components/ui/skeleton';
 import { QueryErrorState } from '../components/ui/query-feedback';
+import { SortableHeaderCell, useTableSort } from '../components/ui/sortable-table';
+import { useThreeEffects } from '../context/EffectsPreferenceContext';
 import { fetchJson } from '../lib/api';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 
@@ -23,7 +25,10 @@ interface AuditRow {
   createdAt: string;
 }
 
+type AuditSortKey = 'createdAt' | 'action' | 'entityType';
+
 export function AuditLogsPage() {
+  const { compactDensity } = useThreeEffects();
   const [actionFilter, setActionFilter] = useState('');
   const [debouncedAction, setDebouncedAction] = useState('');
 
@@ -43,6 +48,18 @@ export function AuditLogsPage() {
   });
 
   const logs = data?.logs ?? [];
+  const auditSort = useTableSort<AuditSortKey, AuditRow>(logs, {
+    columns: [
+      { key: 'createdAt', label: 'Time (IST)' },
+      { key: 'action', label: 'Action' },
+      { key: 'entityType', label: 'Entity' },
+    ],
+    get: (r, key) => {
+      if (key === 'createdAt') return Date.parse(r.createdAt) || 0;
+      if (key === 'action') return r.action;
+      return r.entityType ?? '';
+    },
+  });
 
   const exportCsv = () => {
     const header = ['timestamp_ist', 'action', 'entity_type', 'entity_id', 'details'];
@@ -66,7 +83,7 @@ export function AuditLogsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className={compactDensity ? 'density-compact space-y-4' : 'space-y-6'}>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight text-white flex items-center gap-2">
@@ -109,36 +126,41 @@ export function AuditLogsPage() {
           ) : logs.length === 0 ? (
             <p className="text-xs text-slate-400">No audit events recorded yet.</p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Time (IST)</TableHead>
-                  <TableHead>Action</TableHead>
-                  <TableHead>Entity</TableHead>
-                  <TableHead>Details</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {logs.map((row) => (
-                  <TableRow key={row.id}>
-                    <TableCell className="font-mono text-xs text-slate-400">
-                      {new Date(row.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={row.action.includes('STOP') ? 'danger' : 'info'}>
-                        {row.action}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="font-mono text-xs text-slate-300">
-                      {row.entityType ?? '—'}
-                    </TableCell>
-                    <TableCell className="max-w-md truncate font-mono text-xs text-slate-400">
-                      {row.details ? JSON.stringify(row.details) : '—'}
-                    </TableCell>
+            <>
+              <span className="sr-only" role="status" aria-live="polite">
+                {auditSort.announcement}
+              </span>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <SortableHeaderCell column={auditSort.columns[0]!} sortKey={auditSort.sortKey} sortDir={auditSort.sortDir} onSort={auditSort.onSort} />
+                    <SortableHeaderCell column={auditSort.columns[1]!} sortKey={auditSort.sortKey} sortDir={auditSort.sortDir} onSort={auditSort.onSort} />
+                    <SortableHeaderCell column={auditSort.columns[2]!} sortKey={auditSort.sortKey} sortDir={auditSort.sortDir} onSort={auditSort.onSort} />
+                    <TableHead>Details</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {auditSort.sorted.map((row) => (
+                    <TableRow key={row.id}>
+                      <TableCell className="font-mono text-xs text-slate-400">
+                        {new Date(row.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={row.action.includes('STOP') ? 'danger' : 'info'}>
+                          {row.action}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="font-mono text-xs text-slate-300">
+                        {row.entityType ?? '—'}
+                      </TableCell>
+                      <TableCell className="max-w-md truncate font-mono text-xs text-slate-400">
+                        {row.details ? JSON.stringify(row.details) : '—'}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </>
           )}
         </CardContent>
       </Card>
