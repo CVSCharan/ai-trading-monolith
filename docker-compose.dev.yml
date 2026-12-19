@@ -1,0 +1,101 @@
+# Development Docker Compose — AI Trader Monolith (local full-stack bring-up)
+#
+# Purpose: run Postgres + API + Engine + Web locally in containers so a
+# developer can work end-to-end without installing Bun/Postgres on the host.
+#
+#   docker compose -f docker-compose.dev.yml up --build
+#
+# Production uses docker-compose.prod.yml (no Postgres container: Neon is used).
+# NOTE: the engine talks to broker APIs; keep ENABLE_LIVE_TRADING=false locally.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ai-trader-postgres-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ai_trader
+      POSTGRES_PASSWORD: ai_trader_dev
+      POSTGRES_DB: ai_trader_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - ai_trader_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ai_trader -d ai_trader_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: ai-trader-api-dev
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: development
+      PORT: "3000"
+      DATABASE_URL: postgres://ai_trader:ai_trader_dev@postgres:5432/ai_trader_dev
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-32-chars-min}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-dev-only-secret-change-me-32-chars-min}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      ENABLE_LIVE_TRADING: "false"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  engine:
+    build:
+      context: .
+      dockerfile: apps/engine/Dockerfile
+    container_name: ai-trader-engine-dev
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3001:3001"
+    environment:
+      NODE_ENV: development
+      ENGINE_PORT: "3001"
+      DATABASE_URL: postgres://ai_trader:ai_trader_dev@postgres:5432/ai_trader_dev
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-32-chars-min}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-dev-only-secret-change-me-32-chars-min}
+      # Local engines must never submit broker orders.
+      ENABLE_LIVE_TRADING: "false"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: ai-trader-web-dev
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    ports:
+      - "5173:5173"
+    environment:
+      # VITE_* values are inlined at build time; the dev server proxies /api to the API.
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:3000}
+    command: ["bun", "run", "dev", "--host", "0.0.0.0"]
+
+volumes:
+  ai_trader_pgdata:

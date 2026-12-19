@@ -1,0 +1,32 @@
+# Monorepo / workspace noise
+**/node_modules
+**/dist
+**/.turbo
+**/.vercel
+apps/api/dist
+apps/web/dist
+apps/engine/dist
+packages/*/dist
+
+# Git & configs
+.git
+.gitignore
+.DS_Store
+.env
+.env.local
+.env.production
+docker-compose*.yml
+
+# Docs / non-runtime
+docs
+scripts
+*.md
+LICENSE
+README.md
+
+# Tool caches
+.turbo
+.next
+.out
+*.log
+npm-debug.log*
