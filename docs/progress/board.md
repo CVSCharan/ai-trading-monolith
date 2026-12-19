@@ -76,6 +76,7 @@
 | UX-14 | Skip-to-main link, `main#main-content` landmark, `aria-current` in Sidebar, per-route document titles (`useDocumentTitle`) | Arch | Shipped |
 | UX-11 | Settings rail extraction (`components/SettingsRail.tsx`) with per-section health chips (brokers/risk/security/appearance) + readiness snapshot | Arch | Shipped |
 | E2E-001 | Playwright smoke E2E (`apps/web/e2e`): auth entry flow + routing guards, backend-free against Vite; `test:e2e` script | Arch | Shipped |
+| DEPLOY-002 | Multi-stage API image + dev compose verified end-to-end (Docker VM reset after disk-full corruption; volumes backed up) | Arch | Shipped |
 | UX-08 | Option chain ATM highlight (closest-to-spot row, badge, auto-scroll) + contract drawer (LTP/OI/volume/IV/Delta/moneyness/intrinsic vs time value); `TableRow` upgraded to `forwardRef` | Arch | Shipped |
 | UX-07 | Palette actions (`CommandPalette` command model: instant density/mode/3D toggles + nav jump entries; destructive start/stop/square-off stay on guarded desks) | Arch | Shipped |
 | UX-09 | Compact density mode + design tokens (`density-compact` class, semantic colors/font scale in `tailwind.config.js`, persisted toggle in Settings → Appearance, wired into /desk) | Arch | Shipped |
