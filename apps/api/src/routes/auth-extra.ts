@@ -114,7 +114,7 @@ export const authExtraRoutes = new Elysia({ prefix: '/api/auth' })
         id: userId,
         email: sessionUser.email,
         name: sessionUser.name,
-        role: profile?.role ?? userRole ?? 'SUPER_ADMIN',
+        role: profile?.role ?? userRole ?? 'DEMO',
       },
     };
   })
