@@ -143,7 +143,7 @@ export function BotControlPage() {
             Bot Control Center
           </h2>
           <p className="text-sm text-slate-400">
-            Autonomous 9/21 EMA engine telemetry, strategy runner, and kill-switch
+            Engine health, strategy runner, and kill switch
           </p>
         </div>
         <div className="flex items-center gap-2.5">

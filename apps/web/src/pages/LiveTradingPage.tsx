@@ -370,7 +370,7 @@ export function LiveTradingPage() {
           <CardHeader className="flex-row items-center justify-between space-y-0">
             <div>
               <CardTitle>Broker Margins (Groww)</CardTitle>
-              <CardDescription>Real-time account funds &amp; collateral</CardDescription>
+              <CardDescription>Live account funds &amp; collateral</CardDescription>
             </div>
             <Button variant="ghost" size="sm" onClick={() => void refetchMargins()}>Refresh</Button>
           </CardHeader>

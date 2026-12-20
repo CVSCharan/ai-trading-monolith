@@ -157,7 +157,7 @@ export function TradeAuditorPage() {
                 Trade Auditor &amp; Strategy Cross-Verification
               </h1>
               <p className="text-sm text-slate-300 max-w-2xl">
-                Inspect 1-minute candlestick order fills, EMA 9/21 crossover overlays, options Greeks, and statutory cost breakdowns. Cross-verify every execution against the formal trading rules.
+                Review 1-minute candlestick fills, EMA 9/21 crossovers, option Greeks, and brokerage/tax costs against the strategy rules.
               </p>
             </div>
 
@@ -187,7 +187,7 @@ export function TradeAuditorPage() {
                 Completed Strategy Trades
               </CardTitle>
               <CardDescription>
-                Select any trade to launch the forensic candlestick auditor, EMA indicators, and rule checklist
+                Pick a trade to inspect its candlestick chart, EMA indicators, and rule checklist
               </CardDescription>
             </div>
           </CardHeader>
@@ -199,7 +199,7 @@ export function TradeAuditorPage() {
                 <Activity className="h-10 w-10 text-slate-500 mx-auto" />
                 <h3 className="text-base font-semibold text-white">No backtest trades found</h3>
                 <p className="text-xs text-slate-400 max-w-md mx-auto">
-                  Run a backtest in the Strategy Lab or execute paper trades to generate trades for forensic cross-verification.
+                  Run a backtest in Strategy Lab or place paper trades first so there are trades to review.
                 </p>
                 <Link to="/backtest">
                   <Button variant="primary" size="sm" className="mt-2">
