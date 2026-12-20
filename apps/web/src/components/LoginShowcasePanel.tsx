@@ -67,14 +67,14 @@ export function LoginShowcasePanel({ onTryDemo }: LoginShowcasePanelProps) {
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             NSE INSP77559 COMPLIANT
           </div>
-          <span className="font-mono text-[11px] text-slate-500">IST 09:15-15:30 · PAPER DEFAULT</span>
+          <span className="font-mono text-[11px] text-slate-500">NSE · BSE · MCX · PAPER DEFAULT</span>
         </div>
         <h2 className="text-lg lg:text-xl font-semibold tracking-tight text-white">
-          Deterministic Indian Options &amp; Multi-Broker Execution
+          Multi-Market Indian Equities, Futures &amp; Options Execution
         </h2>
         <p className="text-xs lg:text-sm text-slate-400 leading-relaxed max-w-xl">
-          Built for NIFTY &amp; BANKNIFTY intraday rules with passkey auth, walk-forward backtesting, and a
-          fail-closed live trading desk.
+          Supports intraday (MIS) and positional (NRML/CNC) rules across indices, futures, and equities — with
+          passkey auth, walk-forward backtesting, and a fail-closed live desk.
         </p>
       </div>
 
