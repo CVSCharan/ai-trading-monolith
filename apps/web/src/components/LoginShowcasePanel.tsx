@@ -71,7 +71,7 @@ export function LoginShowcasePanel({ onTryDemo }: LoginShowcasePanelProps) {
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="flex flex-col justify-between rounded-2xl border border-slate-800/80 bg-slate-900/45 backdrop-blur-xl p-6 lg:p-8 space-y-6"
+      className="flex flex-col justify-between rounded-2xl border border-slate-800/90 bg-slate-900/70 backdrop-blur-2xl p-6 lg:p-8 space-y-6 shadow-[0_0_80px_-20px_rgba(16,185,129,0.16)]"
     >
       {/* Top editorial header */}
       <div className="space-y-3">
