@@ -133,7 +133,7 @@ export function PaperTradingPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-semibold text-white">Unlimited Paper Trading Desk</h2>
+          <h2 className="text-2xl font-semibold text-white">Paper Trading Desk</h2>
           <p className="text-sm text-slate-400">
             Trade any NSE/NFO stock, index, or option anytime with simulated fills &amp; costs
           </p>
@@ -193,7 +193,7 @@ export function PaperTradingPage() {
         <Card>
           <CardHeader>
             <CardTitle>Quick Paper Order (Any Stock / Index / Option)</CardTitle>
-            <CardDescription>Place unlimited virtual trades anytime without risking real capital</CardDescription>
+            <CardDescription>Place virtual trades anytime with no real capital at risk</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 items-end">
             <div>

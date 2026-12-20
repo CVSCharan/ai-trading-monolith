@@ -107,8 +107,7 @@ export function TradingAcademyPage() {
               AI Trader Strategy &amp; Verification Handbook
             </h1>
             <p className="text-sm text-slate-300 max-w-2xl">
-              A comprehensive quantitative reference guide covering the 9/21 EMA crossover algorithm,
-              options Greeks &amp; strike selection, signal-to-trade cross-verification, and server-side risk invariants.
+              Reference guide for the 9/21 EMA crossover rules, option Greeks and strike selection, trade verification, and server-side risk limits.
             </p>
           </div>
 
@@ -184,13 +183,13 @@ export function TradingAcademyPage() {
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
                     <div>
-                      <strong className="text-slate-100">09:30–11:30 IST Entry Window:</strong> The statistically proven window where true institutional direction establishes itself. All new positions must be initiated inside this window.
+                      <strong className="text-slate-100">09:30–11:30 IST Entry Window:</strong> New positions only open inside this two-hour window, once opening-bell noise settles.
                     </div>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <ShieldAlert className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
                     <div>
-                      <strong className="text-slate-100">15:00 IST Mandatory Square-Off:</strong> Zero overnight risk. All open intraday MIS positions are unconditionally submitted for limit square-off with a tick-rounded buffer.
+                      <strong className="text-slate-100">15:00 IST Mandatory Square-Off:</strong> All open intraday MIS positions are squared off with a tick-rounded limit buffer so nothing carries overnight.
                     </div>
                   </li>
                 </ul>
@@ -201,7 +200,7 @@ export function TradingAcademyPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="text-white">Strike Selection Modes</CardTitle>
-                <CardDescription>Tailored risk-reward profiles</CardDescription>
+                <CardDescription>Risk-reward profiles by strike</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4 text-xs">
                 <div className="rounded-xl border border-sky-500/30 bg-sky-950/20 p-3 space-y-1.5">
