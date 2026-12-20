@@ -29,7 +29,7 @@ function computeEMA(values: number[], period: number): number[] {
 }
 
 export function TradeCandlestickChart({ candles, entryTime, exitTime, side }: Props) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = containerRef.current;

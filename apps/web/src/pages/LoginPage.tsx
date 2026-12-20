@@ -238,7 +238,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="h-full overflow-y-auto thin-scrollbar bg-slate-950 relative">
+    <div className="h-full overflow-y-auto thin-scrollbar bg-slate-950 relative" data-parallax-scroll>
       {/* Subtle quant dot-matrix & interactive Three.js 3D volatility surface */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
         <div className="absolute inset-0 bg-[radial-gradient(rgba(30,41,59,0.55)_1px,transparent_1px)] [background-size:24px_24px]" />
@@ -249,8 +249,8 @@ export function LoginPage() {
       </div>
 
       <div className="relative min-h-full flex items-center justify-center p-4 py-8 lg:px-8">
-        <div className="mx-auto w-full max-w-6xl grid gap-8 lg:grid-cols-[384px_minmax(0,1fr)] items-center">
-          <div className="w-full max-w-sm mx-auto lg:mx-0">
+        <div className="mx-auto w-full max-w-6xl grid gap-8 lg:grid-cols-[384px_minmax(0,1fr)] items-start">
+          <div className="w-full max-w-sm mx-auto lg:mx-0 lg:sticky lg:top-8">
           {/* Brand header */}
           <div className="mb-6 text-center">
             <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900/90 border border-slate-700/80 p-2.5 mb-3.5 shadow-inner">
