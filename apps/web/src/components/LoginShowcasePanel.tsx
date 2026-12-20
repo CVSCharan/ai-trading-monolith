@@ -69,6 +69,8 @@ export function LoginShowcasePanel({ onTryDemo }: LoginShowcasePanelProps) {
       aria-label="Platform overview"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
       className="flex flex-col justify-between rounded-2xl border border-slate-800/80 bg-slate-900/45 backdrop-blur-xl p-6 lg:p-8 space-y-6"
     >
       {/* Top editorial header */}
@@ -98,13 +100,30 @@ export function LoginShowcasePanel({ onTryDemo }: LoginShowcasePanelProps) {
       <div className="rounded-xl border border-slate-800/90 bg-slate-950/75 p-4 lg:p-5 space-y-5">
         {/* Mode switcher */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
-          <div className="inline-flex items-center gap-1 rounded-lg bg-slate-900/90 p-1 border border-slate-800/80">
+          <div
+            role="tablist"
+            aria-label="Platform overview"
+            className="inline-flex items-center gap-1 rounded-lg bg-slate-900/90 p-1 border border-slate-800/80"
+            onKeyDown={(e) => {
+              if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+              e.preventDefault();
+              const idx = TABS.findIndex((t) => t.id === activeTab);
+              const next = (idx + (e.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length;
+              setActiveTab(TABS[next]!.id);
+              document.getElementById(`showcase-tab-${TABS[next]!.id}`)?.focus();
+            }}
+          >
             {TABS.map((t) => {
               const selected = activeTab === t.id;
               return (
                 <button
                   key={t.id}
+                  id={`showcase-tab-${t.id}`}
                   type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-controls="showcase-panel"
+                  tabIndex={selected ? 0 : -1}
                   onClick={() => setActiveTab(t.id)}
                   className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
                     selected
@@ -123,6 +142,14 @@ export function LoginShowcasePanel({ onTryDemo }: LoginShowcasePanelProps) {
           </span>
         </div>
 
+        {/* Tab panel: one surface, three views */}
+        <div
+          id="showcase-panel"
+          role="tabpanel"
+          aria-labelledby={`showcase-tab-${activeTab}`}
+          tabIndex={0}
+          className="focus:outline-none"
+        >
         {/* Tab 1: Execution Pipeline */}
         {activeTab === 'pipeline' && (
           <div className="space-y-4">
@@ -194,6 +221,7 @@ export function LoginShowcasePanel({ onTryDemo }: LoginShowcasePanelProps) {
             ))}
           </div>
         )}
+        </div>
       </div>
 
       {/* Bottom capability strip + Demo CTA */}
