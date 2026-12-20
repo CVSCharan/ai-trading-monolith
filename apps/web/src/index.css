@@ -106,7 +106,23 @@
 
 @media (prefers-reduced-motion: reduce) {
   .animate-tick-up,
-  .animate-tick-down {
+  .animate-tick-down,
+  .animate-signal-flow {
     animation: none;
   }
+}
+
+/* ── Render-inspired SVG signal pipeline pulse ──────────────── */
+@keyframes signal-flow {
+  0% {
+    stroke-dashoffset: 28;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-signal-flow {
+  stroke-dasharray: 6 8;
+  animation: signal-flow 1.4s linear infinite;
 }

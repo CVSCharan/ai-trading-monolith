@@ -33,6 +33,7 @@ import {
 } from '../lib/passkey';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
+import { LoginShowcasePanel } from '../components/LoginShowcasePanel';
 import { Label } from '../components/ui/label';
 import { toast } from '../components/ui/use-toast';
 
@@ -247,8 +248,9 @@ export function LoginPage() {
         <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[480px] w-[480px] rounded-full bg-gradient-to-tr from-emerald-500/10 via-sky-500/10 to-cyan-500/5 blur-3xl" />
       </div>
 
-      <div className="relative min-h-full flex items-center justify-center p-4 py-8">
-        <div className="w-full max-w-sm">
+      <div className="relative min-h-full flex items-center justify-center p-4 py-8 lg:px-8">
+        <div className="mx-auto w-full max-w-6xl grid gap-8 lg:grid-cols-[384px_minmax(0,1fr)] items-center">
+          <div className="w-full max-w-sm mx-auto lg:mx-0">
           {/* Brand header */}
           <div className="mb-6 text-center">
             <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900/90 border border-slate-700/80 p-2.5 mb-3.5 shadow-inner">
@@ -494,6 +496,9 @@ export function LoginPage() {
             </span>
             <span className="font-mono">AES-256 GCM · v1.0.0</span>
           </div>
+          </div>
+
+          <LoginShowcasePanel onTryDemo={fillDemo} />
         </div>
       </div>
     </div>
