@@ -84,7 +84,30 @@ nodeapp2.charan-cvs.dev {
 
 ---
 
-## 6. Planned Repo Additions (Next When Ready)
+## 6. Monitoring, Alerts & Secret Hygiene (Take vs. Skip)
 
-- **Host Health in `/bot`:** Extend `/api/engine/health` with VPS disk %, free RAM, and load average so storage/memory warnings also appear directly inside [BotControlPage.tsx](../../apps/web/src/pages/BotControlPage.tsx).
+### What to Take (< 80 MB Total Overhead)
+
+| Item | Where | RAM | Purpose |
+|---|---|---|---|
+| **Host Disk/RAM + `HOST_DISK_PRESSURE` Alert** | `apps/api` + `apps/engine` + `/bot` | **0 MB** | Sends deduplicated Telegram/webhook alerts via `AlertingService` at **Disk > 80%** / **RAM > 85%** and surfaces host storage/memory on `/bot`. Keep public `/health` minimal (`status`, `db`); expose detailed host metrics only on authenticated `GET /api/engine/health`. |
+| **Beszel** | VPS (`127.0.0.1:8090`) | **~45 MB** | Per-container Docker CPU/RAM/Disk history + container-down alerts. |
+| **Dockge** | VPS (`127.0.0.1:5001`) | **~35 MB** | Clean Compose web UI to manage/restart/tail logs for the 4–5 Node/Bun stacks. |
+| **External Uptime Probe** *(UptimeRobot / Healthchecks.io)* | External SaaS (Free) | **0 MB** | Pings `https://api.charan-cvs.dev/health` from outside the VPS so full-host/network outages still alert Telegram. |
+| **`direnv` (local) + `chmod 600 .env` / `sops + age` (VPS)** | Shell / Deploy | **0 MB** | Clean per-directory env loading locally and encrypted/locked-down `.env` on the VPS; feeds `preflight-check.ts` directly. |
+
+### What to Skip on a Single VPS
+
+| Item | Why Skip |
+|---|---|
+| **OpenShip** | Coolify/Dokploy-style PaaS clone, not a shell env manager; duplicates Docker Compose + Caddy + `preflight-check.ts`. |
+| **Self-Hosted Uptime Kuma** *(~100 MB)* | If the VPS goes down, a monitor hosted on the same VPS goes down with it; free external probes are better and cost 0 MB. |
+| **Grafana + Prometheus + Loki** *(~1 GB)* | Unnecessary ~25% RAM overhead on a 4 GB VPS when Beszel + Dockge already cover metrics and logs. |
+| **Infisical / HashiCorp Vault** | Extra database/container to maintain; `chmod 600 .env` (or `sops + age`) + Neon `ENCRYPTION_MASTER_KEY` is simpler and safer. |
+
+---
+
+## 7. Planned Repo Additions (Next)
+
+- **Host Health & Pressure Alerts:** Collect host disk %, free RAM %, and load average in `apps/engine` / `apps/api`, emit deduplicated `HOST_DISK_PRESSURE` (>80%) and `HOST_MEMORY_PRESSURE` (>85%) alerts via `AlertingService`, and display a Host Storage & Memory card inside [BotControlPage.tsx](../../apps/web/src/pages/BotControlPage.tsx).
 - **Bootstrap Bundle (`infra/`):** Optional `Caddyfile`, `dockge` + `beszel` compose, and VPS setup script once your Excloud/Hostinger VM is provisioned.
