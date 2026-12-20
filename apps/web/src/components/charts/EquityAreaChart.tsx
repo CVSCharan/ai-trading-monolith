@@ -18,7 +18,7 @@ interface Props {
 const BASE_TS = Date.UTC(2024, 0, 1) / 1000;
 
 export function EquityAreaChart({ data, height = 220, updatedAt }: Props) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<EquityPoint | null>(null);
 
   useEffect(() => {

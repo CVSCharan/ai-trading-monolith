@@ -5,8 +5,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-export function useScrollParallax(enabled = true): { ref: React.RefObject<HTMLDivElement>; scrollTop: number } {
-  const ref = useRef<HTMLDivElement | null>(null);
+export function useScrollParallax(enabled = true) {
+  const ref = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const frame = useRef(0);
 

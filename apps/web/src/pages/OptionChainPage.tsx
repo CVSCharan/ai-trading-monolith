@@ -70,7 +70,7 @@ export function OptionChainPage() {
   const [instrumentKey, setInstrumentKey] = useState(UNDERLYINGS[0].key);
   const [expiryDate, setExpiryDate] = useState(getNextTuesdayIST);
   const [selected, setSelected] = useState<SelectedLeg | null>(null);
-  const atmRowRef = useRef<HTMLTableRowElement | null>(null);
+  const atmRowRef = useRef<HTMLTableRowElement>(null);
 
   const { data, isLoading, isFetching, error, refetch } = useQuery<OptionChainResponse>({
     queryKey: ['upstox-option-chain', instrumentKey, expiryDate],
