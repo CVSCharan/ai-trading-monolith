@@ -1,5 +1,7 @@
 # Production Deployment & Pre-Live Checklist
 
+> **Step-by-step rollout guides:** [Static-IP VPS Deployment Runbook](vps-runbook.md) (`apps/api` + `apps/engine`) · [Vercel Deployment & Hybrid Topology](vercel-deployment.md) (`apps/web`)
+
 ## 1. Environment Variables
 
 ### `apps/web` (Vercel / Cloudflare Pages)

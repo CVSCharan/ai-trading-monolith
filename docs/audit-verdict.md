@@ -1,8 +1,8 @@
 # Final Project Audit Verdict & Roadmap (`ai-trading-monolith`)
 
-> **Date:** 2026-11-29  
-> **Baseline:** `main` (`2d6bff8`+)  
-> **Verification:** `bun run lint` (5/5 packages, 0 errors) · `bun run typecheck` (7/7 tasks) · `bun test` (144 pass, 0 fail, 706 assertions across 38 files as of 2026-12-17 re-run; UTC & `America/New_York` verified) · `bun run build` (5/5 packages) · `services/kronos-api` Python 3.11 `.venv` verified
+> **Date:** 2026-12-20  
+> **Baseline:** `main` (`2039387`+)  
+> **Verification:** `bun run lint` (5/5 packages, 0 errors) · `bun run typecheck` (7/7 tasks) · `bun test` (183 pass, 0 fail, 778 assertions across 43 files, including happy-dom component tests; UTC & `America/New_York` verified) · Playwright E2E (14 specs: 9 backend-free smoke + 5 authenticated dev-stack flows) · `bun run build` (5/5 packages) · multi-stage Docker & `docker-compose.dev.yml` verified
 
 ---
 
