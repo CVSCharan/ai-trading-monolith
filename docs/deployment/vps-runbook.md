@@ -27,7 +27,8 @@ that must be registered.
 1. Create an Ubuntu 22.04/24.04 (or equivalent) instance, 2 vCPU / 4 GB RAM minimum.
    `apps/engine` holds a long-lived market-data WebSocket plus the API process.
 2. Note the **public IPv4**: this is the static IP for the brokers.
-3. SSH in and harden the box:
+3. Keep generated SSH keys (`*.pem`, `*.key`, `*.pub`, `id_ed25519*`) gitignored (`chmod 600` on private keys) and never commit or document key material.
+4. Restrict both the cloud Security Group and host firewall (`ufw`) to `22/tcp`, `80/tcp`, and `443/tcp`:
    ```bash
    apt-get update && apt-get upgrade -y
    ufw default deny incoming && ufw allow 22/tcp && ufw allow 80,443/tcp
@@ -35,7 +36,7 @@ that must be registered.
    ```
    Never expose 3000/3001 publicly: `docker-compose.prod.yml` already binds the engine to
    `127.0.0.1:3001`.
-4. Install Docker:
+5. Install Docker:
    ```bash
    curl -fsSL https://get.docker.com | sh
    ```
@@ -89,7 +90,9 @@ Both `api` and `engine` should report healthy (`/health` on 3000, `/ready` on 30
 
 Put Caddy or Nginx on the VPS (or a Cloudflare Tunnel) terminating HTTPS for
 `api.<domain>` and reverse-proxying to `127.0.0.1:3000`. Set `BETTER_AUTH_URL` to that HTTPS URL
-and `VITE_API_URL` to it on Vercel, then redeploy the web app.
+and set both `VITE_API_URL` (`https://api.<domain>`) and `VITE_WS_URL` (`wss://api.<domain>`) on
+Vercel, then redeploy the web app (without `VITE_API_URL`, `POST` requests hit Vercel static hosting
+and return `405`).
 
 ## Phase 8 · Smoke test and paper burn-in
 
@@ -118,3 +121,11 @@ docker compose -f docker-compose.prod.yml up -d --build # previous image/tag
 ```
 Positions survive restarts (they live in Postgres and the broker). Restoring old `.env` values is
 enough to disable live trading (`ENABLE_LIVE_TRADING=false`).
+
+## Teardown & Resource Hygiene
+
+Terminating a cloud VM does **not** automatically remove all associated infrastructure:
+
+- **Block volumes & snapshots:** Verify in the cloud console that the root/data EBS NVMe volume (along with provisioned IOPS/throughput) and any snapshots are deleted when retiring an instance, so unattached volumes are not left behind.
+- **Reserved Public IPv4s:** Release any reserved static IP if the instance is permanently decommissioned (note: releasing an IP also invalidates its broker IP whitelist).
+- **DNS & Vercel env:** Remove or update the `api.<domain>` DNS record and Vercel `VITE_API_URL` / `VITE_WS_URL` if moving hosts.
