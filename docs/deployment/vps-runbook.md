@@ -5,6 +5,7 @@ Step-by-step rollout of `apps/api` + `apps/engine` onto a dedicated static-IP VP
 
 > Prereqs: broker accounts (Groww TOTP + Upstox OAuth), a Neon database and a Vercel project.
 > Env var names are authoritative in [production-checklist.md](./production-checklist.md).
+> Sharing the VPS with other Node apps, Caddy, Dockge/Beszel, or Coolify? See [vps-multi-app-architecture.md](./vps-multi-app-architecture.md).
 
 ---
 
