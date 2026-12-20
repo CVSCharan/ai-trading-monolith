@@ -2,8 +2,12 @@
 // LoginPage — AI Trader branded sign-in
 // ============================================
 
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+
+const QuantFieldCanvas = lazy(() =>
+  import('../components/three/QuantFieldCanvas').then((m) => ({ default: m.QuantFieldCanvas }))
+);
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,6 +20,7 @@ import {
   TrendingUp,
   User,
 } from 'lucide-react';
+import { useThreeEffects } from '../context/EffectsPreferenceContext';
 import { useAuth } from '../context/AuthContext';
 import { fetchJson } from '../lib/api';
 import {
@@ -37,6 +42,7 @@ const PROMPT_DISMISSED_KEY = 'aitrader.passkey_prompt_dismissed';
 export function LoginPage() {
   const navigate = useNavigate();
   const { refetch } = useAuth();
+  const { threeEnabled } = useThreeEffects();
 
   const [step, setStep] = useState<'email' | 'password'>('email');
   const [email, setEmail] = useState('');
@@ -238,10 +244,13 @@ export function LoginPage() {
 
   return (
     <div className="h-full overflow-y-auto thin-scrollbar bg-slate-950 relative">
-      {/* Clean Kilo/Linear-inspired grid + subtle top radial spotlight */}
+      {/* Subtle quant dot-matrix & interactive Three.js 3D volatility surface */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(30,41,59,0.28)_1px,transparent_1px),linear-gradient(to_bottom,rgba(30,41,59,0.28)_1px,transparent_1px)] [background-size:48px_48px]" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.12),transparent_55%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(rgba(30,41,59,0.55)_1px,transparent_1px)] [background-size:24px_24px]" />
+        <Suspense fallback={null}>
+          {threeEnabled && <QuantFieldCanvas interactive />}
+        </Suspense>
+        <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[480px] w-[480px] rounded-full bg-gradient-to-tr from-emerald-500/10 via-sky-500/10 to-cyan-500/5 blur-3xl" />
       </div>
 
       <div className="relative min-h-full flex items-center justify-center p-4 py-8 lg:px-8">
@@ -264,7 +273,7 @@ export function LoginPage() {
           </div>
 
           {/* Card */}
-          <div className="rounded-2xl border border-slate-800/85 bg-slate-900/75 backdrop-blur-xl p-6 shadow-[0_0_60px_-15px_rgba(14,165,233,0.14)]">
+          <div className="rounded-2xl border border-slate-800/90 bg-slate-900/80 backdrop-blur-2xl p-6 shadow-[0_0_60px_-15px_rgba(14,165,233,0.16)]">
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-2">
                 <LogIn className="h-4 w-4 text-emerald-400" />
