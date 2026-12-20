@@ -10,6 +10,8 @@ import { config } from './config';
 import { logger } from './logger';
 import { pgClient } from './db';
 import { seed } from './db/seed';
+import { readHostMetrics } from './services/host-metrics';
+import { startHostWatchdog } from './services/host-watchdog';
 import { authPlugin } from './middleware/auth-middleware';
 import { createRateLimitPlugin } from './middleware/rate-limit-middleware';
 import { wsManager, wsPlugin } from './services/ws-manager';
@@ -111,11 +113,12 @@ const app = new Elysia()
   .get('/health', async ({ set }) => {
     try {
       await pgClient`SELECT 1`;
-      return { status: 'ok', db: 'connected', timestamp: new Date().toISOString() };
+      const host = readHostMetrics();
+      return { status: 'ok', db: 'connected', host, timestamp: new Date().toISOString() };
     } catch (err) {
       logger.error({ err }, 'Database health check failed');
       set.status = 503;
-      return { status: 'degraded', db: 'disconnected', timestamp: new Date().toISOString() };
+      return { status: 'degraded', db: 'disconnected', host: readHostMetrics(), timestamp: new Date().toISOString() };
     }
   })
   .get('/favicon.ico', ({ set }) => {
@@ -125,6 +128,7 @@ const app = new Elysia()
   .listen(config.port);
 
 logger.info({ port: config.port, url: app.server?.hostname }, 'API app started');
+startHostWatchdog();
 
 // Only seed database on startup if explicitly requested via SEED_ON_START=true
 if (process.env['SEED_ON_START'] === 'true') {
