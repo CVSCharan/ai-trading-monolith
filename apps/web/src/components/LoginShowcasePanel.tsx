@@ -1,172 +1,230 @@
-import { Activity, ArrowUpRight, Database, LineChart, Lock, ShieldCheck, Split, Timer, Workflow } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Activity, ArrowUpRight, CheckCircle2, Lock, ShieldCheck, Split, Workflow } from 'lucide-react';
 import { Button } from './ui/button';
-import { useScrollParallax } from '../hooks/useScrollParallax';
 
 interface LoginShowcasePanelProps {
   onTryDemo: () => void;
 }
 
-const PIPELINE_STEPS = [
-  { label: 'Tick', sub: 'Broker WS' },
-  { label: '5m Bar', sub: '09:15 IST' },
-  { label: '9/21 EMA', sub: 'Signal' },
-  { label: 'Risk Gate', sub: 'Pre-trade' },
-  { label: 'Limit Order', sub: 'Tick-rounded' },
+type ShowcaseTab = 'pipeline' | 'risk' | 'brokers';
+
+const TABS: Array<{ id: ShowcaseTab; label: string }> = [
+  { id: 'pipeline', label: 'Execution Flow' },
+  { id: 'risk', label: 'Safety Gates' },
+  { id: 'brokers', label: 'Broker Mesh' },
 ];
 
-/** Reusable terminal-chrome window. `depth` sets how far it drifts on scroll. */
-function Window({
-  title,
-  status,
-  depth,
-  scrollTop,
-  children,
-}: {
-  title: string;
-  status: string;
-  depth: number;
-  scrollTop: number;
-  children: React.ReactNode;
-}) {
-  const offset = Math.max(-depth * 60, Math.min(depth * 60, -scrollTop * depth));
-  return (
-    <div
-      className="rounded-xl border border-slate-800/90 bg-slate-950/80 shadow-[0_16px_48px_-24px_rgba(0,0,0,0.8)] backdrop-blur-sm will-change-transform"
-      style={{ transform: `translate3d(0, ${offset}px, 0)` }}
-    >
-      <div className="flex items-center justify-between rounded-t-xl border-b border-slate-800/80 bg-slate-900/70 px-3 py-1.5">
-        <div className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-rose-500/70" />
-          <span className="h-2 w-2 rounded-full bg-amber-500/70" />
-          <span className="h-2 w-2 rounded-full bg-emerald-500/70" />
-          <span className="ml-2 font-mono text-[10px] uppercase tracking-wider text-slate-400">{title}</span>
-        </div>
-        <span className="font-mono text-[9px] text-slate-500">{status}</span>
-      </div>
-      <div className="p-3.5">{children}</div>
-    </div>
-  );
-}
+const PIPELINE_NODES = [
+  { title: 'Feed', meta: 'Tick WS' },
+  { title: 'Resample', meta: 'IST Bars' },
+  { title: 'Strategy', meta: '4 Engines' },
+  { title: 'Risk Gate', meta: 'Pre-Trade' },
+  { title: 'Order', meta: 'Limit Buffer' },
+];
+
+const RISK_GATES = [
+  { label: 'Live Routing', value: 'Fail-Closed', note: 'ENABLE_LIVE_TRADING=false default' },
+  { label: 'NSE INSP77559', value: 'Static IP', note: 'Algo tag + tick-rounded limit orders' },
+  { label: 'Operator Auth', value: 'Passkey + TOTP', note: 'WebAuthn & RFC 6238 step-up 2FA' },
+  { label: 'Resilience', value: '3-Pillar DR', note: '0x41495452 lock · 25s/45s watchdog' },
+];
+
+const BROKER_LANES = [
+  {
+    name: 'Market Data Plane',
+    broker: 'Upstox Analytics WS',
+    detail: 'Live option chain, Greeks, IV & 1m bar aggregation without daily re-auth.',
+    dot: 'bg-sky-400',
+  },
+  {
+    name: 'Order Execution Plane',
+    broker: 'Groww TOTP / Breeze',
+    detail: 'Static-IP bound order router with sequential reversal & fill reconciliation.',
+    dot: 'bg-emerald-400',
+  },
+];
 
 /**
- * Zero-risk public showcase for the desktop /login split view.
- * Three stacked windows parallax on the Y axis while the page scrolls.
- * Renders only architectural capabilities, never balances, live P&L,
- * broker status, or internal endpoints.
+ * Clean, viewport-fit architectural showcase for /login.
+ * Inspired by Kilo Code's minimal framing and Render's glowing circuit flow.
+ * Exposes zero balances, live P&L, broker secrets, or internal endpoints.
  */
 export function LoginShowcasePanel({ onTryDemo }: LoginShowcasePanelProps) {
-  const { ref, scrollTop } = useScrollParallax();
-  const activeStep = Math.floor(scrollTop / 180) % PIPELINE_STEPS.length;
+  const [activeTab, setActiveTab] = useState<ShowcaseTab>('pipeline');
+  const [paused, setPaused] = useState(false);
+  const [activeNode, setActiveNode] = useState(0);
+
+  useEffect(() => {
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || paused) return;
+
+    const timer = window.setInterval(() => {
+      setActiveNode((prev) => (prev + 1) % PIPELINE_NODES.length);
+    }, 1800);
+    return () => window.clearInterval(timer);
+  }, [paused]);
 
   return (
-    <div ref={ref} className="space-y-4">
-      {/* Header */}
-      <div className="space-y-2">
+    <section
+      aria-label="Platform overview"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      className="flex flex-col justify-between rounded-2xl border border-slate-800/80 bg-slate-900/45 backdrop-blur-xl p-6 lg:p-8 space-y-6"
+    >
+      {/* Top editorial header */}
+      <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wider text-emerald-300">
+          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-medium tracking-wider text-emerald-300">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            NSE INSP77559 COMPLIANT
-          </div>
+            NSE INSP77559
+          </span>
           <span className="font-mono text-[11px] text-slate-500">NSE · BSE · MCX · PAPER DEFAULT</span>
         </div>
-        <h2 className="text-lg lg:text-xl font-semibold tracking-tight text-white">
-          Multi-Market Indian Equities, Futures &amp; Options Execution
+
+        <h2 className="text-2xl lg:text-[26px] font-semibold tracking-tight text-white leading-snug">
+          <span className="bg-gradient-to-r from-emerald-300 via-sky-300 to-slate-100 bg-clip-text text-transparent">
+            Multi-Market
+          </span>{' '}
+          Equities, Futures &amp; Options Execution
         </h2>
-        <p className="text-xs lg:text-sm text-slate-400 leading-relaxed max-w-xl">
-          Supports intraday (MIS) and positional (NRML/CNC) rules across indices, futures, and equities — with
-          passkey auth, walk-forward backtesting, and a fail-closed live desk.
+
+        <p className="text-sm text-slate-400 leading-relaxed max-w-xl">
+          Intraday (MIS) and positional (NRML/CNC) strategies with passkey auth, walk-forward backtesting, and a
+          fail-closed live trading desk.
         </p>
       </div>
 
-      {/* Window 1: pipeline, drifts slowest */}
-      <Window title="signal.pipeline" status="streaming" depth={0.15} scrollTop={scrollTop}>
-        <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-slate-400">
-          <span className="flex items-center gap-1.5">
-            <Activity className="h-3.5 w-3.5 text-emerald-400" />
-            Execution Pipeline
+      {/* Interactive central surface */}
+      <div className="rounded-xl border border-slate-800/90 bg-slate-950/75 p-4 lg:p-5 space-y-5">
+        {/* Mode switcher */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+          <div className="inline-flex items-center gap-1 rounded-lg bg-slate-900/90 p-1 border border-slate-800/80">
+            {TABS.map((t) => {
+              const selected = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setActiveTab(t.id)}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    selected
+                      ? 'bg-slate-800 text-white shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+          <span className="font-mono text-[10px] text-slate-500 flex items-center gap-1.5">
+            <Activity className="h-3 w-3 text-emerald-400" />
+            deterministic core
           </span>
-          <span className="text-slate-500">zero-dep core</span>
         </div>
-        <ol className="mt-3 space-y-1.5">
-          {PIPELINE_STEPS.map((step, idx) => (
-            <li
-              key={step.label}
-              className={`flex items-center gap-2.5 rounded-lg border px-2.5 py-1.5 font-mono text-[11px] transition-colors duration-300 ${
-                idx === activeStep
-                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
-                  : 'border-slate-800/80 bg-slate-900/60 text-slate-300'
-              }`}
-            >
-              <span className="text-slate-500">{String(idx + 1).padStart(2, '0')}</span>
-              <span className="flex-1">{step.label}</span>
-              <span className="text-[10px] text-slate-500">{step.sub}</span>
-            </li>
-          ))}
-        </ol>
-      </Window>
 
-      {/* Window 2: capabilities, mid speed */}
-      <Window title="capability.pillars" status="4 modules" depth={0.3} scrollTop={scrollTop}>
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          {[
-            { icon: Split, title: 'Multi-Broker', detail: 'Groww execution + Upstox chain & Greeks.', accent: 'text-sky-400 border-sky-500/25 bg-sky-500/10' },
-            { icon: ShieldCheck, title: 'NSE Gates', detail: 'Static-IP engine, limit buffers, TOTP 2FA.', accent: 'text-emerald-400 border-emerald-500/25 bg-emerald-500/10' },
-            { icon: LineChart, title: 'Walk-Forward', detail: 'OOS efficiency checks + trade auditor.', accent: 'text-amber-400 border-amber-500/25 bg-amber-500/10' },
-            { icon: Workflow, title: 'Resilience', detail: 'Leader-lock, heartbeat breaker, startup sync.', accent: 'text-violet-400 border-violet-500/25 bg-violet-500/10' },
-          ].map((p) => {
-            const Icon = p.icon;
-            return (
-              <div key={p.title} className="rounded-lg border border-slate-800/85 bg-slate-900/50 p-2.5">
-                <div className="mb-1 flex items-center gap-2">
-                  <span className={`inline-flex h-6 w-6 items-center justify-center rounded-md border ${p.accent}`}>
-                    <Icon className="h-3 w-3" />
+        {/* Tab 1: Execution Pipeline */}
+        {activeTab === 'pipeline' && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+              {PIPELINE_NODES.map((node, idx) => {
+                const isCurrent = idx === activeNode;
+                return (
+                  <div key={node.title} className="flex items-center gap-1.5 flex-1 min-w-[82px]">
+                    <div
+                      className={`w-full rounded-lg border px-2.5 py-2.5 text-center transition-all duration-300 ${
+                        isCurrent
+                          ? 'border-emerald-500/50 bg-emerald-500/10 shadow-[0_0_24px_-8px_rgba(16,185,129,0.5)]'
+                          : 'border-slate-800/90 bg-slate-900/60'
+                      }`}
+                    >
+                      <div className={`font-mono text-[11px] font-semibold ${isCurrent ? 'text-emerald-300' : 'text-slate-200'}`}>
+                        {node.title}
+                      </div>
+                      <div className="text-[10px] text-slate-500 mt-0.5">{node.meta}</div>
+                    </div>
+                    {idx < PIPELINE_NODES.length - 1 && (
+                      <svg className="hidden sm:block h-3 w-4 shrink-0 text-emerald-400/70" viewBox="0 0 20 12" fill="none" aria-hidden="true">
+                        <path d="M1 6h16" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" className="animate-signal-flow" />
+                        <path d="M14 2.5L17.5 6 14 9.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800/70 bg-slate-900/40 px-3 py-2 text-[11px] text-slate-400">
+              <span className="font-mono text-slate-300">EMA 9/21 · ORB · VWAP · RSI</span>
+              <span className="font-mono text-slate-500">MIS 15:00 Square-Off · NRML / CNC</span>
+            </div>
+          </div>
+        )}
+
+        {/* Tab 2: Safety Gates */}
+        {activeTab === 'risk' && (
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {RISK_GATES.map((g) => (
+              <div key={g.label} className="rounded-lg border border-slate-800/80 bg-slate-900/50 px-3 py-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] text-slate-400">{g.label}</span>
+                  <span className="font-mono text-[11px] font-semibold text-emerald-300 flex items-center gap-1">
+                    <CheckCircle2 className="h-3 w-3" />
+                    {g.value}
                   </span>
-                  <h3 className="text-[11px] font-semibold text-slate-100">{p.title}</h3>
                 </div>
-                <p className="text-[10px] leading-relaxed text-slate-400">{p.detail}</p>
+                <p className="mt-1 text-[10px] text-slate-500 font-mono">{g.note}</p>
               </div>
-            );
-          })}
-        </div>
-      </Window>
+            ))}
+          </div>
+        )}
 
-      {/* Window 3: ops telemetry, fastest drift */}
-      <Window title="ops.invariants" status="fail-closed" depth={0.5} scrollTop={scrollTop}>
-        <div className="space-y-1.5 font-mono text-[10px]">
-          {[
-            { icon: Lock, k: 'live_orders', v: 'ENABLE_LIVE_TRADING gate', ok: true },
-            { icon: Database, k: 'leader_lock', v: 'pg advisory 0x41495452', ok: true },
-            { icon: Timer, k: 'heartbeat', v: 'watchdog 25s / 45s', ok: true },
-          ].map((row) => {
-            const Icon = row.icon;
-            return (
-              <div key={row.k} className="flex items-center gap-2 rounded-md bg-slate-900/60 px-2 py-1">
-                <Icon className="h-3 w-3 text-emerald-400" />
-                <span className="w-24 text-slate-400">{row.k}</span>
-                <span className="flex-1 text-slate-300">{row.v}</span>
-                <span className="text-emerald-400">{row.ok ? 'OK' : '--'}</span>
+        {/* Tab 3: Broker Mesh */}
+        {activeTab === 'brokers' && (
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {BROKER_LANES.map((lane) => (
+              <div key={lane.name} className="rounded-lg border border-slate-800/80 bg-slate-900/50 p-3 space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <span className={`h-2 w-2 rounded-full ${lane.dot}`} />
+                  <span className="text-[11px] font-medium text-slate-300">{lane.name}</span>
+                </div>
+                <div className="font-mono text-xs font-semibold text-white">{lane.broker}</div>
+                <p className="text-[11px] text-slate-400 leading-relaxed">{lane.detail}</p>
               </div>
-            );
-          })}
-        </div>
-      </Window>
+            ))}
+          </div>
+        )}
+      </div>
 
-      {/* Footer CTA */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-3">
-        <span className="text-[11px] text-slate-400">
-          Inspect seeded paper trades, Market Pulse, and Academy read-only.
-        </span>
+      {/* Bottom capability strip + Demo CTA */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-slate-800/70">
+        <div className="grid grid-cols-3 gap-4 text-[11px]">
+          <div className="flex items-center gap-2 text-slate-300">
+            <Split className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+            <span>Dual-Broker</span>
+          </div>
+          <div className="flex items-center gap-2 text-slate-300">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+            <span>TOTP 2FA</span>
+          </div>
+          <div className="flex items-center gap-2 text-slate-300">
+            <Workflow className="h-3.5 w-3.5 text-violet-400 shrink-0" />
+            <span>Leader Lock</span>
+          </div>
+        </div>
+
         <Button
           type="button"
           variant="outline"
           size="sm"
           onClick={onTryDemo}
-          className="gap-1.5 border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 hover:text-emerald-200"
+          className="shrink-0 gap-1.5 border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 hover:text-emerald-200"
         >
-          Try Demo
+          <Lock className="h-3.5 w-3.5" />
+          Explore Demo
           <ArrowUpRight className="h-3.5 w-3.5" />
         </Button>
       </div>
-    </div>
+    </section>
   );
 }

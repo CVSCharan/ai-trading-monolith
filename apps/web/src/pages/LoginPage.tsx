@@ -2,12 +2,8 @@
 // LoginPage — AI Trader branded sign-in
 // ============================================
 
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-
-const QuantFieldCanvas = lazy(() =>
-  import('../components/three/QuantFieldCanvas').then((m) => ({ default: m.QuantFieldCanvas }))
-);
 import {
   ArrowLeft,
   ArrowRight,
@@ -20,7 +16,6 @@ import {
   TrendingUp,
   User,
 } from 'lucide-react';
-import { useThreeEffects } from '../context/EffectsPreferenceContext';
 import { useAuth } from '../context/AuthContext';
 import { fetchJson } from '../lib/api';
 import {
@@ -42,7 +37,6 @@ const PROMPT_DISMISSED_KEY = 'aitrader.passkey_prompt_dismissed';
 export function LoginPage() {
   const navigate = useNavigate();
   const { refetch } = useAuth();
-  const { threeEnabled } = useThreeEffects();
 
   const [step, setStep] = useState<'email' | 'password'>('email');
   const [email, setEmail] = useState('');
@@ -180,7 +174,12 @@ export function LoginPage() {
       await refetch();
       navigate('/', { replace: true });
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Login failed');
+      const raw = err instanceof Error ? err.message : 'Login failed';
+      if (raw.includes('(405)') || raw.includes('(404)')) {
+        setError('Backend API is not connected on this deployment yet. Set VITE_API_URL to sign in.');
+      } else {
+        setError(raw);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -238,19 +237,16 @@ export function LoginPage() {
   }
 
   return (
-    <div className="h-full overflow-y-auto thin-scrollbar bg-slate-950 relative" data-parallax-scroll>
-      {/* Subtle quant dot-matrix & interactive Three.js 3D volatility surface */}
+    <div className="h-full overflow-y-auto thin-scrollbar bg-slate-950 relative">
+      {/* Clean Kilo/Linear-inspired grid + subtle top radial spotlight */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute inset-0 bg-[radial-gradient(rgba(30,41,59,0.55)_1px,transparent_1px)] [background-size:24px_24px]" />
-        <Suspense fallback={null}>
-          {threeEnabled && <QuantFieldCanvas interactive />}
-        </Suspense>
-        <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[480px] w-[480px] rounded-full bg-gradient-to-tr from-emerald-500/10 via-sky-500/10 to-cyan-500/5 blur-3xl" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(30,41,59,0.28)_1px,transparent_1px),linear-gradient(to_bottom,rgba(30,41,59,0.28)_1px,transparent_1px)] [background-size:48px_48px]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.12),transparent_55%)]" />
       </div>
 
       <div className="relative min-h-full flex items-center justify-center p-4 py-8 lg:px-8">
-        <div className="mx-auto w-full max-w-6xl grid gap-8 lg:grid-cols-[384px_minmax(0,1fr)] items-start">
-          <div className="w-full max-w-sm mx-auto lg:mx-0 lg:sticky lg:top-8">
+        <div className="mx-auto w-full max-w-6xl grid gap-8 lg:grid-cols-[384px_minmax(0,1fr)] items-center">
+          <div className="w-full max-w-sm mx-auto lg:mx-0">
           {/* Brand header */}
           <div className="mb-6 text-center">
             <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900/90 border border-slate-700/80 p-2.5 mb-3.5 shadow-inner">
