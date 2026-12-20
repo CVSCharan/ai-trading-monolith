@@ -25,6 +25,7 @@ ai-trading-monolith/
 - [Algo Trading Guide](docs/guides/algo-trading-guide.md) — Comprehensive backtest to live bot guide
 - [Production Deployment & Pre-Live Checklist](docs/deployment/production-checklist.md) — Pre-live gates & NSE regulatory checklist
 - [Static-IP VPS Deployment Runbook](docs/deployment/vps-runbook.md) — 9-phase VPS provisioning, firewall, Neon & Docker rollout runbook
+- [VPS Multi-App, Caddy & Ops Monitoring Guide](docs/deployment/vps-multi-app-architecture.md) — Excloud/Hostinger sizing, Docker + Caddy, Dockge/Beszel disk alerts & OpenBot isolation
 - [Vercel Deployment & Hybrid Topology Guide](docs/deployment/vercel-deployment.md) — Edge UI deployment, static-IP engine separation & CORS/cookie runbook
 - [Architectural Decision Records](docs/decisions.md) — Authoritative ADRs (Monorepo, Static-IP split, Dual-broker routing, Audit triggers, Strategy Verification)
 - [System Architecture](docs/architecture.md) — Monorepo services, data flow, static-IP execution engine, and database models
