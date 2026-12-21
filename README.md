@@ -27,23 +27,24 @@ ai-trading-monolith/
 - [Static-IP VPS Deployment Runbook](docs/deployment/vps-runbook.md) — 9-phase VPS provisioning, firewall, Neon & Docker rollout runbook
 - [VPS Multi-App, Caddy & Ops Monitoring Guide](docs/deployment/vps-multi-app-architecture.md) — Excloud/Hostinger sizing, Docker + Caddy, Dockge/Beszel disk alerts & OpenBot isolation
 - [Vercel Deployment & Hybrid Topology Guide](docs/deployment/vercel-deployment.md) — Edge UI deployment, static-IP engine separation & CORS/cookie runbook
-- [Architectural Decision Records](docs/decisions.md) — Authoritative ADRs (Monorepo, Static-IP split, Dual-broker routing, Audit triggers, Strategy Verification)
-- [System Architecture](docs/architecture.md) — Monorepo services, data flow, static-IP execution engine, and database models
-- [Complete Platform & Sidecar Flow](docs/complete-platform-flow.md) — End-to-end daily workflow, sidecar usage matrix, and flow audit
-- [Strategy Specification](docs/strategy-docs-v2.md) — 9/21 EMA crossover options strategy specification & verification checklist
+- [Architectural Decision Records](docs/architecture/decisions.md) — Authoritative ADRs (Monorepo, Static-IP split, Dual-broker routing, Audit triggers, Strategy Verification)
+- [System Architecture](docs/architecture/architecture.md) — Monorepo services, data flow, static-IP execution engine, and database models
+- [Complete Platform & Sidecar Flow](docs/architecture/complete-platform-flow.md) — End-to-end daily workflow, sidecar usage matrix, and flow audit
+- [Strategy Specification](docs/planning/strategy-docs-v2.md) — 9/21 EMA crossover options strategy specification & verification checklist
 - [Strategy Handbook & Academy](apps/web/src/pages/TradingAcademyPage.tsx) — In-app interactive learning handbook, Greeks models, and live trade cross-verification (`/academy`, `/trade-auditor`)
-- [Project Plan](docs/project-plan.md) — Multi-sprint roadmap and deliverables
-- [Sprint 19 Hardening](docs/progress/sprints/sprint-19.md) — Live trading safety, Operator 2FA & durable state
-- [Gaps Analysis](docs/gaps.md) — Full audit of all known gaps (Critical / Important / Nice-to-have)
-- [Implementation Plan](docs/implementation-plan.md) — 3-phase plan to close all gaps (Sprints 20–24+)
-- [Trader Platform Roadmap](docs/trader-platform-roadmap.md) — Complete trader ecosystem architecture & specs
-- [n8n & Remaining Phases Plan](docs/n8n-and-next-phases-plan.md) — n8n boundary decision & Phase 1/2 specs
-- [Final Audit Verdict](docs/audit-verdict.md) — Subsystem scorecard, remaining gaps & recommended enhancements
-- [UI/UX Review & Improvement Plan](docs/ui-ux-review.md) — Page-by-page flow map, benchmark scorecard (Hyperliquid, Binance, TradingView), P1-P3 findings & UX backlog
-- [Kronos AI + NSE ML Pipeline](docs/kronos-ai-pipeline.md) — Free GPU (Kaggle `T4 × 2`) fine-tuning, NSE LightGBM meta-model & real-cash rollout gates
-- [Authentication, Passkeys & Sessions](docs/auth-passkeys-and-sessions.md) — Device-aware WebAuthn Passkeys (Face ID / Touch ID / Windows Hello), TOTP 2FA, session lifetimes & device strategy
-- [Disaster Prevention, Management & Recovery (DP/DM/DR)](docs/disaster-recovery.md) — 3-pillar resilience architecture: split-brain prevention, engine dead-man switch circuit breaker, startup reconciliation, and WAL PITR
-- [Strategy & Discipline Roadmap](docs/strategy-and-discipline-roadmap.md) — Strategy execution discipline & trader workflow enhancements
+- [Project Plan](docs/planning/project-plan.md) — Multi-sprint roadmap and deliverables
+- [Sprint 20 Rollout & AI Agents](docs/progress/sprints/sprint-20.md) — Hybrid ₹0 rollout, auth hardening, UX triage & AI agents foundation
+- [Sprint 21 Roadmap](docs/progress/sprints/sprint-21.md) — UX Phase C+D, n8n/OpenBot activation & multi-day paper burn-in
+- [Gaps Analysis](docs/audits/gaps.md) — Full audit of all known gaps (Critical / Important / Nice-to-have)
+- [Implementation Plan](docs/planning/implementation-plan.md) — 3-phase plan to close all gaps (Sprints 20–24+)
+- [Trader Platform Roadmap](docs/planning/trader-platform-roadmap.md) — Complete trader ecosystem architecture & specs
+- [AI Agents, OpenBot, ADK & n8n Plan](docs/planning/n8n-and-next-phases-plan.md) — OpenBot Routines, Google ADK, n8n & MCP architecture
+- [Final Audit Verdict](docs/audits/audit-verdict.md) — Subsystem scorecard, remaining gaps & recommended enhancements
+- [UI/UX Review & Improvement Plan](docs/audits/ui-ux-review.md) — Page-by-page flow map, benchmark scorecard (Hyperliquid, Binance, TradingView), P1-P3 findings & UX backlog
+- [Kronos AI + NSE ML Pipeline](docs/architecture/kronos-ai-pipeline.md) — Free GPU (Kaggle `T4 × 2`) fine-tuning, NSE LightGBM meta-model & real-cash rollout gates
+- [Authentication, Passkeys & Sessions](docs/architecture/auth-passkeys-and-sessions.md) — Device-aware WebAuthn Passkeys (Face ID / Touch ID / Windows Hello), TOTP 2FA, session lifetimes & device strategy
+- [Disaster Prevention, Management & Recovery (DP/DM/DR)](docs/architecture/disaster-recovery.md) — 3-pillar resilience architecture: split-brain prevention, engine dead-man switch circuit breaker, startup reconciliation, and WAL PITR
+- [Strategy & Discipline Roadmap](docs/planning/strategy-and-discipline-roadmap.md) — Strategy execution discipline & trader workflow enhancements
 
 ## Quick Start
 

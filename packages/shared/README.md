@@ -14,8 +14,8 @@ Provides common types, constants, and utilities used across all apps and package
 
 ## Documentation
 
-- [Project Plan](../../../docs/project-plan.md)
-- [Architecture](../../../docs/architecture.md)
+- [Project Plan](../../../docs/planning/project-plan.md)
+- [Architecture](../../../docs/architecture/architecture.md)
 
 ## Quick Start
 
