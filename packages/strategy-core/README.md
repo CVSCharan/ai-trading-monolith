@@ -9,9 +9,9 @@ Provides pure, testable strategy logic with zero external dependencies. All trad
 
 ## Documentation
 
-- [Project Plan](../../../docs/project-plan.md)
-- [Architecture](../../../docs/architecture.md)
-- [Strategy Specification](../../../docs/strategy-docs-v2.md)
+- [Project Plan](../../../docs/planning/project-plan.md)
+- [Architecture](../../../docs/architecture/architecture.md)
+- [Strategy Specification](../../../docs/planning/strategy-docs-v2.md)
 
 ## Quick Start
 

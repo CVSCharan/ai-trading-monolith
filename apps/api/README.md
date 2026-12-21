@@ -15,8 +15,8 @@ Backend API microservice for AI Trader (Multi-Broker Options & Algorithmic Termi
 
 - [Algo Trading Guide](../../docs/guides/algo-trading-guide.md)
 - [Production Deployment & Pre-Live Checklist](../../docs/deployment/production-checklist.md)
-- [Architecture](../../docs/architecture.md)
-- [Sprint 19 Progress](../../docs/progress/sprints/sprint-19.md)
+- [Architecture](../../docs/architecture/architecture.md)
+- [Sprint 20 Progress](../../docs/progress/sprints/sprint-20.md)
 
 ## Quick Start
 
