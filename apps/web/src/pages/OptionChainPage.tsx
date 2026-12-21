@@ -23,6 +23,7 @@ import { Select } from '../components/ui/select';
 import { SkeletonMetricCard, SkeletonTable } from '../components/ui/skeleton';
 import { QueryErrorState } from '../components/ui/query-feedback';
 import { FlashNumber } from '../components/ui/flash-number';
+import { PageGuide } from '../components/ui/PageGuide';
 import { useThreeEffects } from '../context/EffectsPreferenceContext';
 import { fetchJson } from '../lib/api';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
@@ -169,6 +170,20 @@ export function OptionChainPage() {
           </Button>
         </div>
       </div>
+
+      <PageGuide
+        pageId="option-chain"
+        summary="Live Call (CE) & Put (PE) strikes around spot price to spot support/resistance via Open Interest."
+        steps={[
+          'Pick NIFTY or BANKNIFTY and expiry date at the top right.',
+          'Watch the highlighted ATM row and PCR (>1 bullish support, <0.8 bearish pressure).',
+          'Click any strike row to inspect full Greeks (Delta, Theta, Vega, IV).',
+        ]}
+        glossary={[
+          { term: 'PCR', meaning: 'Put/Call OI ratio — measures crowd positioning.' },
+          { term: 'Max Pain', meaning: 'Strike where option buyers lose the most at expiry.' },
+        ]}
+      />
 
       {isLoading && !data ? (
         <div className="grid gap-4 sm:grid-cols-3">

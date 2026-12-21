@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Input } from '../components/ui/input';
 import { Select } from '../components/ui/select';
 import { QueryErrorState } from '../components/ui/query-feedback';
+import { PageGuide } from '../components/ui/PageGuide';
 import { toast } from '../components/ui/use-toast';
 import { fetchJson } from '../lib/api';
 import { cn } from '../lib/utils';
@@ -104,6 +105,15 @@ export function StrategyBuilderPage() {
   return (
     <div className="space-y-6">
       <h2 className="text-2xl font-semibold text-white">Strategy Builder</h2>
+      <PageGuide
+        pageId="strategy-builder"
+        summary="Create, save, and launch automated 9/21 EMA rules without writing code."
+        steps={[
+          'Give your strategy a name, pick NIFTY/BANKNIFTY or a stock, and choose timeframe (5m default).',
+          'Save the strategy, then test it in Backtest Runner before running it live.',
+          'Click Start Paper Bot on any saved strategy to watch it trade virtually.',
+        ]}
+      />
       {error && <QueryErrorState error={error} onRetry={() => void refetch()} title="Saved strategies are unavailable" />}
 
       <Card>

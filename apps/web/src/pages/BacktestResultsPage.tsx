@@ -8,6 +8,7 @@ import { SkeletonMetricCard, SkeletonTable } from '../components/ui/skeleton';
 import { Input } from '../components/ui/input';
 import { Select } from '../components/ui/select';
 import { QueryErrorState } from '../components/ui/query-feedback';
+import { PageGuide } from '../components/ui/PageGuide';
 import { EquityAreaChart } from '../components/charts/EquityAreaChart';
 import { fetchJson } from '../lib/api';
 
@@ -151,6 +152,16 @@ export function BacktestResultsPage() {
           </Button>
         )}
       </div>
+
+      <PageGuide
+        pageId="backtest"
+        summary="Replay historical candles to verify if a strategy actually works before risking capital."
+        steps={[
+          'Select a saved strategy and date range, then click Run Backtest.',
+          'Check Win Rate, Profit Factor (>1.3 is healthy), and Max Drawdown.',
+          'Once satisfied, click Launch Paper Bot to forward-test in real time.',
+        ]}
+      />
 
       {strategiesError && <QueryErrorState error={strategiesError} onRetry={() => void refetchStrategies()} title="Strategies are unavailable" />}
       {runError && <QueryErrorState error={runError} onRetry={() => void refetchRun()} title="Backtest results are unavailable" />}
