@@ -16,7 +16,7 @@ const REDACT_PATHS = [
 ];
 
 export const logger = pino({
-  name: 'groww-api',
+  name: 'ai-trader-api',
   level: config.logLevel,
   redact: {
     paths: REDACT_PATHS,
