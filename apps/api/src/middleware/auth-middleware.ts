@@ -2,13 +2,22 @@ import { Elysia } from 'elysia';
 import { eq } from 'drizzle-orm';
 import { auth } from '../auth';
 import { db } from '../db';
+import { user as userTable } from '../db/better-auth-schema';
 import { userProfiles } from '../db/schema';
 import { logger } from '../logger';
+import {
+  isBotPathBlocked,
+  parseBotApiKeys,
+  verifyBotBearerToken,
+  type BotScope,
+} from '../services/bot-auth';
 
 export interface AuthContext {
   userId: string | null;
   userRole: string | null;
   sessionId: string | null;
+  botName: string | null;
+  botScopes: BotScope[] | null;
   sessionUser: {
     id: string;
     email: string;
@@ -17,16 +26,74 @@ export interface AuthContext {
   } | null;
 }
 
+let cachedDefaultBotUserId: string | null = null;
+
+async function resolveDefaultBotUserId(): Promise<string | null> {
+  if (cachedDefaultBotUserId) return cachedDefaultBotUserId;
+  const configured = process.env['BOT_SERVICE_USER_ID']?.trim();
+  if (configured) {
+    cachedDefaultBotUserId = configured;
+    return configured;
+  }
+  const [demo] = await db
+    .select({ id: userTable.id })
+    .from(userTable)
+    .where(eq(userTable.email, 'demo@aitrader.in'))
+    .limit(1);
+  if (demo?.id) {
+    cachedDefaultBotUserId = demo.id;
+    return demo.id;
+  }
+  return null;
+}
+
 /**
- * Resolves Better Auth session from request cookies/headers and attaches userId/role/sessionId.
+ * Resolves Better Auth session from request cookies/headers OR a scoped service-account
+ * Bearer token (for n8n, OpenBot, Google ADK, and MCP clients) and attaches auth context.
  */
 export const authPlugin = new Elysia({ name: 'auth-plugin' }).derive(
   { as: 'global' },
   async ({ request }) => {
     try {
+      const authHeader = request.headers.get('authorization');
+      if (authHeader?.toLowerCase().startsWith('bearer ')) {
+        const pathname = new URL(request.url).pathname;
+        if (!isBotPathBlocked(pathname)) {
+          const botMatch = verifyBotBearerToken(authHeader, parseBotApiKeys());
+          if (botMatch) {
+            const resolvedUserId = botMatch.userId ?? (await resolveDefaultBotUserId());
+            if (resolvedUserId) {
+              return {
+                userId: resolvedUserId,
+                userRole: 'BOT',
+                sessionId: null,
+                botName: botMatch.name,
+                botScopes: botMatch.scopes,
+                sessionUser: null,
+              };
+            }
+          }
+        }
+        return {
+          userId: null,
+          userRole: null,
+          sessionId: null,
+          botName: null,
+          botScopes: null,
+          sessionUser: null,
+        };
+      }
+
       const session = await auth.api.getSession({ headers: request.headers });
       if (!session?.user) {
-        return { userId: null, userRole: null, sessionId: null, sessionUser: null };
+        return {
+          userId: null,
+          userRole: null,
+          sessionId: null,
+          botName: null,
+          botScopes: null,
+          sessionUser: null,
+        };
       }
       const user = session.user as AuthContext['sessionUser'];
       let role = user?.role ?? null;
@@ -42,11 +109,20 @@ export const authPlugin = new Elysia({ name: 'auth-plugin' }).derive(
         userId: user?.id ?? null,
         userRole: role ?? 'DEMO',
         sessionId: session.session?.id ?? null,
+        botName: null,
+        botScopes: null,
         sessionUser: user ? { ...user, role: role ?? 'DEMO' } : null,
       };
     } catch (err) {
       logger.warn({ err }, 'Failed to resolve Better Auth session');
-      return { userId: null, userRole: null, sessionId: null, sessionUser: null };
+      return {
+        userId: null,
+        userRole: null,
+        sessionId: null,
+        botName: null,
+        botScopes: null,
+        sessionUser: null,
+      };
     }
   }
 );
