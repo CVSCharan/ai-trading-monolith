@@ -15,6 +15,7 @@ import { SkeletonMetricCard } from '../components/ui/skeleton';
 import { QueryErrorState } from '../components/ui/query-feedback';
 import { toast } from '../components/ui/use-toast';
 import { AsOf, LiveDot } from '../components/ui/as-of';
+import { PageGuide } from '../components/ui/PageGuide';
 import { fetchJson } from '../lib/api';
 
 interface EngineHealthResponse {
@@ -155,6 +156,16 @@ export function BotControlPage() {
           <AsOf timestamp={healthDataUpdatedAt} />
         </div>
       </div>
+
+      <PageGuide
+        pageId="bot-control"
+        summary="Monitor the 24/7 static-IP trading engine, start/stop bots, and trigger the emergency kill switch."
+        steps={[
+          'Verify the top-right Engine badge is HEALTHY before starting any strategy.',
+          'Pick a strategy and click Start to run it inside the engine.',
+          'Use Emergency Stop anytime to cancel pending orders and flatten positions.',
+        ]}
+      />
 
       {feedback && <Alert variant="info">{feedback}</Alert>}
       {healthError && <QueryErrorState error={healthError} onRetry={() => void refetchHealth()} title="Engine health is unavailable" />}

@@ -14,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { Skeleton, SkeletonMarketGrid, SkeletonMetricCard, SkeletonTable } from '../components/ui/skeleton';
 import { QueryErrorState } from '../components/ui/query-feedback';
 import { AsOf } from '../components/ui/as-of';
+import { PageGuide } from '../components/ui/PageGuide';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { fetchJson } from '../lib/api';
 
@@ -210,6 +211,16 @@ export function DashboardPage() {
           </Link>
         </div>
       </div>
+
+      <PageGuide
+        pageId="dashboard"
+        summary="Your daily home screen: check Paper/Live mode, live positions, AI brief, and market session clocks."
+        steps={[
+          'Keep the top-right Mode toggle on PAPER while testing strategies.',
+          'Check Market Brief & Signal Feed before placing manual or bot trades.',
+          'Click Strategy Builder or Paper/Live Desk to take action.',
+        ]}
+      />
 
       <PortfolioBar
         capital={capital}

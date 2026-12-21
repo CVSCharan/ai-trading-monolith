@@ -17,6 +17,7 @@ import { QueryErrorState } from '../components/ui/query-feedback';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { AsOf } from '../components/ui/as-of';
+import { PageGuide } from '../components/ui/PageGuide';
 import { FlashNumber } from '../components/ui/flash-number';
 import { SkeletonTable } from '../components/ui/skeleton';
 import { useTableSort, SortableHeaderCell } from '../components/ui/sortable-table';
@@ -247,6 +248,16 @@ export function DeskPage() {
           </Button>
         </div>
       </div>
+
+      <PageGuide
+        pageId="desk"
+        summary="Unified blotter to monitor open positions, pending orders, closed history, and broker holdings."
+        steps={[
+          'Use the Paper / Live switch to view simulated vs. real broker books.',
+          'Click any column header to sort; in Paper mode you can close positions inline.',
+          'Click any trade row in History to open its chart & Trade Auditor breakdown.',
+        ]}
+      />
 
       {/* Portfolio summary strip */}
       <div className="grid gap-3 sm:grid-cols-3">
