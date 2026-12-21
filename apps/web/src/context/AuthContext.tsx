@@ -3,7 +3,7 @@
 // Wraps the entire app. Fetches /api/auth/session on mount.
 // ============================================
 
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '../components/ui/use-toast';
 import { resolveApiUrl } from '../lib/api';
@@ -22,7 +22,7 @@ interface AuthContextValue {
   isLoading: boolean;
   isDemo: boolean;
   isSuperAdmin: boolean;
-  refetch: () => void;
+  refetch: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -32,11 +32,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [tick, setTick] = useState(0);
   const lastExpiredToastAt = useRef(0);
   const lastSessionCheckAt = useRef(0);
 
-  const refetch = () => setTick((t) => t + 1);
+  const refetch = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const res = await fetch(resolveApiUrl('/api/auth/session'), { credentials: 'include' });
+      if (res.ok) {
+        const data = (await res.json()) as { user?: AuthUser };
+        setUser(data.user ?? null);
+      } else {
+        setUser(null);
+      }
+    } catch {
+      setUser(null);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     const handleExpired = () => {
@@ -91,27 +105,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user]);
 
   useEffect(() => {
-    let cancelled = false;
-    setIsLoading(true);
-    fetch(resolveApiUrl('/api/auth/session'), { credentials: 'include' })
-      .then(async (res) => {
-        if (!cancelled) {
-          if (res.ok) {
-            const data = await res.json() as { user: AuthUser };
-            setUser(data.user ?? null);
-          } else {
-            setUser(null);
-          }
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setUser(null);
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
-      });
-    return () => { cancelled = true; };
-  }, [tick]);
+    void refetch();
+  }, [refetch]);
 
   const logout = async () => {
     try {
