@@ -28,7 +28,7 @@ import { LeaderLockService } from './services/leader-lock';
 
 // Logger (human-readable in dev, JSON + secret redaction in production)
 const logger = pino({
-  name: 'groww-engine',
+  name: 'ai-trader-engine',
   level: config.logLevel,
   redact: {
     paths: [
