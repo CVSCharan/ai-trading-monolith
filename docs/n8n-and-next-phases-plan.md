@@ -1,49 +1,61 @@
-# Architecture Decision: n8n Integration & Remaining Production Phases
+# Architecture Decision: AI Agents, OpenBot, Google ADK, n8n & MCP Integration
 
-> **Role:** Principal Quant Systems Architect · FinTech Security & Compliance Officer  
-> **Date:** 2026-11-28
-
----
-
-## 1. Should We Use n8n in `ai-trading-monolith`?
-
-### Short Answer
-**Optional — NOT required for core trading, and NEVER in the order execution path.**  
-Only introduce n8n as an **asynchronous external sidecar** if you want low-code multi-channel fan-out (WhatsApp/Telegram/Slack/Email) or multi-source scraping without maintaining those connectors in TypeScript.
+> **Role:** Principal Quant Systems & AI Integration Architect  
+> **Updated:** 2026-12-22
 
 ---
 
-### Architectural Boundary (Industry & SEBI/NSE INSP77559 Best Practice)
+## 1. Non-Negotiable Safety Boundary
 
-| Module | Use n8n? | Justification |
+**AI Agents = Research, Scraping, Market-Move Attribution, Alerting & Strategy Drafting ONLY.**  
+**`apps/engine` = Deterministic Execution ONLY.**
+
+| Surface | Allowed for AI Agents? | Reason |
 |---|---|---|
-| **Trading Engine (`apps/engine`)** — ticks, bars, signals, `LiveTradingEngine`, `PaperTradingEngine`, Stop-Loss, Kill Switch | **NO (Forbidden)** | Execution requires sub-second deterministic latency, PostgreSQL ACID state, idempotency keys, and static-IP compliance. External workflow hops introduce latency, split-brain risk, and audit gaps. |
-| **Core Auth, Risk Limits & Broker Credentials (`apps/api`)** | **NO** | Must stay inside TypeScript + Zod + Better Auth + AES-256-GCM DB encryption with strict RBAC and immutable audit logs. |
-| **Multi-Source News & Corporate Filings (`Market Pulse`)** | **Optional Sidecar** | Our native [news-service.ts](file:///d:/CVS/9X/myPassion/ai-trading-monolith/apps/api/src/services/news-service.ts) + [news-scheduler.ts](file:///d:/CVS/9X/myPassion/ai-trading-monolith/apps/api/src/services/news-scheduler.ts) already handles RSS + LLM/deterministic classification at `08:30`, `30m` intraday, and `15:35 IST`. Use n8n *only* if you want to aggregate 10+ external sources (NSE filings, YouTube transcripts, Reddit/X, paid APIs) and `POST` normalized JSON to an HMAC-signed `POST /api/webhooks/n8n/news` endpoint. |
-| **Post-Trade Digests & Multi-Channel Alerts** | **Best Fit (If Adopted)** | Great for taking `08:30 IST` Pre-Market Briefs, `15:35 IST` EOD P&L + Journal Adherence summaries, and price alerts and fanning them out to **Telegram, WhatsApp, Discord, Slack, or Gmail** visually. |
-
-### Security Contract If n8n Is Connected
-- n8n **never** holds Groww/Upstox trading credentials or DB write credentials.
-- Communication is strictly over HTTPS webhooks signed with **HMAC-SHA256 (`X-Webhook-Signature`)** + timestamp replay protection + Zod schema validation.
+| **Trading Engine (`apps/engine`)** — ticks, 5m bars, `LiveTradingEngine`, Stop-Loss, Kill Switch | **NO (Forbidden)** | Execution requires sub-second deterministic latency, PostgreSQL ACID state, idempotency keys, and static-IP compliance (SEBI/NSE INSP77559). |
+| **Broker Credentials & Live Order Routes (`/api/live/*`, `/api/groww/*`, `/api/upstox/*`)** | **NO (Forbidden)** | Agents never hold broker keys or place live orders. |
+| **News, Regime, Option Chain, Backtests, & `DRAFT` Strategies** | **YES (Advisory + Sandboxed)** | Agents can classify news, explain market moves, run walk-forward backtests, and save `DRAFT` strategies for **Paper** testing and human approval. |
 
 ---
 
-## 2. What Is Still Missing (Remaining Phases — Industry Best Practices)
+## 2. Which Agent Platform for Which Job?
 
-### Phase 1 — Quant & Market Intelligence Upgrades (Native, Zero Extra Infra)
-1. **NSE Official Data in `Market Pulse`:**
-   - Ingest **India VIX**, **FII/DII net cash & F&O activity**, and **NSE Corporate Announcements** (results, board meetings, order wins) filtered to pinned watchlist symbols.
-   - Upgrade `ai_market_briefs.marketRegime` to factor in **actual India VIX + Nifty ATR** alongside news sentiment.
-2. **Live Watchlist Quotes & Price/EMA Alerts:**
-   - Stream live LTP and day `% change` on [WatchlistPanel.tsx](file:///d:/CVS/9X/myPassion/ai-trading-monolith/apps/web/src/components/WatchlistPanel.tsx).
-   - Add user-configured price / crossover / OI alerts delivered via WebSocket + Telegram (`alerting.ts`).
-3. **EOD Automated Trader Review (`15:35 IST`):**
-   - Combine day's `paper_trades` / `live_fills` P&L + `trade_journal_entries` rule-adherence score into a daily scorecard in `ai_market_briefs`.
+All modern agent tools converge on **MCP (Model Context Protocol)** + **HTTP/Webhooks**. Building one clean API + MCP surface lets every tool below plug into the same backend:
 
-### Phase 2 — Remaining Critical Production Hardening (`docs/gaps.md`)
-1. **GAP-01 (Distributed Rate Limiting):** Move in-memory rate-limit `Map` to Redis (`ioredis` / Upstash) for multi-instance safety.
-2. **GAP-02 (Immutable Audit Trail):** Apply PostgreSQL `REVOKE UPDATE, DELETE` + append-only trigger migration on `audit_logs`.
-3. **GAP-03 (ACID DB Transactions):** Wrap `liveFills` + `livePositions` and `paperPositions` + `paperTrades` writes in `db.transaction()`.
-4. **GAP-14 & GAP-29 (Encrypted Upstox Credentials):** Create `upstox_credentials` table (AES-256-GCM) and persist `access_token` from `/api/upstox/callback`.
-5. **GAP-30 (Backtester Hardening):** Use `FOR UPDATE SKIP LOCKED` in `backtest-runner.ts`, IST date boundaries, and add `GET /api/backtest/runs` list endpoint.
-6. **GAP-06 (Time-Series Partitioning):** Partition `candles_1m` by month before multi-year historical data ingestion.
+| Platform | What It Is | Built-in Scheduler? | Best Fit in This Project |
+|---|---|---|---|
+| **OpenBot** (`open.bot` / AG-UI) | Self-hosted agent workspace & harness (BYO LLM, isolated workspaces, MCP tools) | **Yes — "Routines"** (cron expressions & natural-language schedules with overlap policies) | **Autonomous daily ops:** `08:30 IST` Pre-Market Brief, `15:40 IST` EOD Trade Journal Audit, and periodic Health Sentinel |
+| **Google ADK** (`@google/adk` / `google-adk`) | Open-source **code-first** multi-agent SDK (TypeScript & Python) with native `McpToolset` | External (Cloud Scheduler / cron / Temporal durable workflows) | **Custom quant pipelines in code:** multi-agent Market-Move Attribution (Price/OI + News + Journal) and Strategy-Drafting evaluator loops |
+| **n8n** | Visual workflow automation & scraper | **Yes** (native Cron / Interval nodes) | **Scraping & delivery:** NSE corporate filings, RBI/SEBI RSS, Moneycontrol/ET feeds, and Telegram/WhatsApp/Discord fan-out |
+| **OpenCode / Antigravity / Claude** | Interactive coding & research agents | On-demand interactive | **AI Algo Creator:** describe a setup in plain English → agent drafts `StrategyConfig`, runs backtest + walk-forward via MCP, saves `DRAFT` |
+
+---
+
+## 3. The 3 AI Power-Tools
+
+### A. Regular AI News & Catalyst Scraper (n8n / OpenBot Routine → `Market Pulse`)
+- **Schedule:** Every 15–30 min during market hours (`08:15–15:45 IST`).
+- **Sources:** NSE Corporate Announcements, RBI/SEBI circulars, Moneycontrol / ET / LiveMint RSS, India VIX & FII/DII flows.
+- **AI Classification:** Extract `impactLevel` (`HIGH` / `MEDIUM` / `LOW`), `eventType` (`EARNINGS`, `POLICY`, `ORDER_WIN`, `MACRO`), `affectedSymbols`, and a 1-line *"Why it matters for price action"*.
+- **Output:** Posts normalized JSON to an HMAC-signed inbound webhook (`POST /api/webhooks/bot`), powering Market Pulse's **Top 3 Must-Read Today** digest and Telegram alerts for `HIGH`-impact watchlist events.
+
+### B. Market Movement & Regime Capture Analyst (Google ADK / OpenBot + MCP)
+- **Inputs:** `candles_1m`, Option Chain OI/PCR/Max Pain, `market/regime`, timestamped news catalysts, and `trades` + `trade_journal`.
+- **Outputs:** Post-move attribution (*"What drove today's NIFTY/BANKNIFTY spike?"*) and EOD regime performance analysis (*"Which setups worked in `TRENDING_BULLISH` vs failed in `CHOPPY`?"*).
+
+### C. AI Algo Strategy Creator (Interactive MCP / ADK)
+1. User describes a rule in plain English (e.g., *"9/21 EMA breakout on BANKNIFTY when ADX > 22 and PCR > 1.05, skip 09:15–09:30"*).
+2. Agent maps it to `packages/strategy-core`'s schema.
+3. Agent calls `POST /api/backtest/run` + `POST /api/backtest/walk-forward`.
+4. Agent reports Win Rate, Profit Factor, Max Drawdown, and Walk-Forward Efficiency — and saves a **Paper-only `DRAFT`** (`POST /api/strategies`) for human review.
+
+---
+
+## 4. Required Backend Enablers (Next Implementation Track)
+
+1. **Scoped Service-Account Bearer API Keys (`apps/api`):**
+   - Replaces 7-day expiring browser cookies (`MAX_ACTIVE_SESSIONS = 3`) for n8n, OpenBot, Google ADK, and MCP clients, with explicit read/draft scopes (`news:write`, `research:read`, `strategy:draft`).
+2. **Signed Inbound Webhook (`POST /api/webhooks/bot`):**
+   - HMAC-SHA256 signature verification (`X-Webhook-Signature`), timestamp replay window (`±5m`), and Zod validation so n8n/OpenBot can push classified news safely.
+3. **Shared MCP Server (`packages/mcp-server`):**
+   - Exposes `get_market_regime`, `get_option_chain`, `get_news_brief`, `run_backtest`, `walk_forward`, `save_strategy_draft`, and `audit_trades` to **OpenBot**, **Google ADK**, **OpenCode**, **Claude**, and **Antigravity**.
