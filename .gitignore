@@ -69,3 +69,11 @@ __pycache__/
 # Playwright
 apps/web/test-results/
 apps/web/playwright-report/
+
+# VPS / SSH keys & local secrets
+*.pem
+*.key
+*.pub
+id_ed25519*
+id_rsa*
+.secrets/
