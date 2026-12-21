@@ -22,7 +22,7 @@ interface AuthContextValue {
   isLoading: boolean;
   isDemo: boolean;
   isSuperAdmin: boolean;
-  refetch: () => Promise<void>;
+  refetch: () => Promise<AuthUser | null>;
   logout: () => Promise<void>;
 }
 
@@ -35,18 +35,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const lastExpiredToastAt = useRef(0);
   const lastSessionCheckAt = useRef(0);
 
-  const refetch = useCallback(async () => {
+  const refetch = useCallback(async (): Promise<AuthUser | null> => {
     setIsLoading(true);
     try {
       const res = await fetch(resolveApiUrl('/api/auth/session'), { credentials: 'include' });
       if (res.ok) {
         const data = (await res.json()) as { user?: AuthUser };
-        setUser(data.user ?? null);
-      } else {
-        setUser(null);
+        const nextUser = data.user ?? null;
+        setUser(nextUser);
+        return nextUser;
       }
+      setUser(null);
+      return null;
     } catch {
       setUser(null);
+      return null;
     } finally {
       setIsLoading(false);
     }
@@ -82,10 +85,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       lastSessionCheckAt.current = now;
       fetch(resolveApiUrl('/api/auth/session'), { credentials: 'include' })
         .then(async (res) => {
-          if (!res.ok) {
+          if (res.status === 401) {
             window.dispatchEvent(new CustomEvent('auth:expired'));
             return;
           }
+          if (!res.ok) return;
           const data = (await res.json()) as { user?: AuthUser };
           if (!data.user) {
             window.dispatchEvent(new CustomEvent('auth:expired'));

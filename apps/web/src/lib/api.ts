@@ -18,7 +18,11 @@ export async function fetchJson<T>(input: RequestInfo | URL, init?: RequestInit)
   if (typeof window !== 'undefined' && !headers.has('X-Device-Id')) {
     headers.set('X-Device-Id', getOrCreateDeviceId());
   }
-  const response = await fetch(target, { ...init, headers });
+  const response = await fetch(target, {
+    ...init,
+    credentials: init?.credentials ?? 'include',
+    headers,
+  });
   const body: unknown = await response.json().catch(() => null);
 
   if (response.status === 401 && typeof window !== 'undefined') {
