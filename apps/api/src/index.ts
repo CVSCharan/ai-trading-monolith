@@ -38,6 +38,7 @@ import { academyRoutes } from './routes/academy';
 import { journalRoutes } from './routes/journal';
 import { alertRoutes } from './routes/alerts';
 import { aiRoutes } from './routes/ai';
+import { webhookRoutes } from './routes/webhooks';
 import { auth } from './auth';
 
 const app = new Elysia()
@@ -108,6 +109,7 @@ const app = new Elysia()
   .use(journalRoutes)
   .use(alertRoutes)
   .use(aiRoutes)
+  .use(webhookRoutes)
   .all('/api/auth/*', ({ request }) => auth.handler(request))
   .get('/', () => ({ status: 'ok' }))
   .get('/health', async ({ set }) => {
