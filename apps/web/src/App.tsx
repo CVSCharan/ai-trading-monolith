@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { AuthGuard } from './components/AuthGuard';
+import { BackendWakeGate } from './components/BackendWakeGate';
 import { AppShell } from './components/layout/AppShell';
 import { InitialLoader } from './components/ui/InitialLoader';
 import { SkeletonMetricCard, SkeletonTable } from './components/ui/skeleton';
@@ -43,8 +44,9 @@ function PageSuspenseFallback() {
 
 export function App() {
   return (
-    <AuthProvider>
-      <Suspense fallback={<InitialLoader message="Loading terminal interface..." />}>
+    <BackendWakeGate>
+      <AuthProvider>
+        <Suspense fallback={<InitialLoader message="Loading terminal interface..." />}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -84,6 +86,7 @@ export function App() {
         </Routes>
       </Suspense>
     </AuthProvider>
+    </BackendWakeGate>
   );
 }
 
