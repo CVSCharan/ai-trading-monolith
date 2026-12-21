@@ -177,7 +177,11 @@ export function LoginPage() {
         }
       }
 
-      await refetch();
+      const authed = await refetch();
+      if (!authed) {
+        setError('Session cookie was not accepted. Allow third-party cookies for this site or use a non-incognito window.');
+        return;
+      }
       navigate('/', { replace: true });
     } catch (err: unknown) {
       const raw = err instanceof Error ? err.message : 'Login failed';
@@ -197,7 +201,11 @@ export function LoginPage() {
     setIsBiometricPrompting(true);
     try {
       await authenticateWithPasskey({ email: email.trim() });
-      await refetch();
+      const authed = await refetch();
+      if (!authed) {
+        setError('Session cookie was not accepted. Allow third-party cookies for this site or use a non-incognito window.');
+        return;
+      }
       navigate('/', { replace: true });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Passkey verification failed';
@@ -220,7 +228,11 @@ export function LoginPage() {
         description: `${res.name} registered for instant sign-in.`,
         variant: 'success',
       });
-      await refetch();
+      const authed = await refetch();
+      if (!authed) {
+        setError('Session cookie was not accepted. Allow third-party cookies for this site or use a non-incognito window.');
+        return;
+      }
       navigate('/', { replace: true });
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Passkey setup failed');
@@ -231,7 +243,12 @@ export function LoginPage() {
 
   async function handleSkipEnroll() {
     localStorage.setItem(PROMPT_DISMISSED_KEY, '1');
-    await refetch();
+    const authed = await refetch();
+    if (!authed) {
+      setShowEnrollPrompt(false);
+      setError('Session expired or cookie blocked. Please sign in again.');
+      return;
+    }
     navigate('/', { replace: true });
   }
 
