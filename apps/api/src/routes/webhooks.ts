@@ -33,9 +33,11 @@ const WebhookPayloadSchema = z.discriminatedUnion('type', [
 
 export const webhookRoutes = new Elysia({ prefix: '/api/webhooks' })
   .use(createRateLimitPlugin({ name: 'webhooks', maxRequests: 60, windowMs: 60_000 }))
-  .post('/bot', async ({ request, set }) => {
-    const secret = process.env['BOT_WEBHOOK_SECRET']?.trim() ?? '';
-    const rawBody = await request.text();
+  .post(
+    '/bot',
+    async ({ body, request, set }) => {
+      const secret = process.env['BOT_WEBHOOK_SECRET']?.trim() ?? '';
+      const rawBody = typeof body === 'string' ? body : JSON.stringify(body ?? {});
 
     const sigCheck = verifyWebhookSignature({
       secret,
@@ -87,6 +89,8 @@ export const webhookRoutes = new Elysia({ prefix: '/api/webhooks' })
       .onConflictDoNothing({ target: marketNews.url })
       .returning({ id: marketNews.id });
 
-    logger.info({ received: rows.length, inserted: inserted.length }, 'Processed signed bot news_batch webhook');
-    return { ok: true, received: rows.length, inserted: inserted.length };
-  });
+      logger.info({ received: rows.length, inserted: inserted.length }, 'Processed signed bot news_batch webhook');
+      return { ok: true, received: rows.length, inserted: inserted.length };
+    },
+    { parse: 'text' },
+  );
