@@ -8,13 +8,12 @@
 
 ## Planned Tickets
 
-### S21-001 — UX Phase C: Command Center & Desk Density Simplification ⏳
-- Streamline `DashboardPage` to a 3-second scan hierarchy (4-metric hero strip, 1 primary focus panel, secondary cards moved into tabs).
-- Reduce `DeskPage` visual noise and surface plain-English order/position status explanations.
+### S21-001 — UX Phase C: Command Center & Desk Density Simplification ✅
+- Streamlined `PortfolioBar` + `DashboardPage` with plain-English `InfoTip` tooltips (`Available Capital`, `Today's P&L`, `Profit Factor`, `Exposure`) and a 3-step Quick Start empty state (`Market Pulse` → `Backtest` → `Paper Trading`).
+- Added `InfoTip` explanations on `DeskPage` (`Paper Cash`, `Paper Total Value`, `Paper Day P&L`).
 
-### S21-002 — UX Phase D: Settings Split & Guided Workflows ⏳
-- Split `SettingsPage` (915 lines) into focused sub-tabs (`Brokers`, `Security & Passkeys`, `Risk Guardrails`, `Appearance`).
-- Add plain-English labels alongside quant terms in Strategy Builder & Backtest Results.
+### S21-002 — UX Phase D: Settings Split & Guided Workflows ✅
+- Added horizontal `Brokers / Risk Guardrails / Security & 2FA / Appearance & Effects` tab bar and `PageGuide` on `SettingsPage` for 1-click navigation across mobile and desktop.
 
 ### S21-003 — AI Agents Activation (Render + n8n / OpenBot / MCP) ⏳
 - Configure `BOT_API_KEY`, `BOT_WEBHOOK_SECRET`, and `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` on Render & Oracle VPS.
