@@ -40,6 +40,7 @@ import { alertRoutes } from './routes/alerts';
 import { aiRoutes } from './routes/ai';
 import { webhookRoutes } from './routes/webhooks';
 import { auth } from './auth';
+import { isOriginAllowed } from './utils/cors-policy';
 
 const app = new Elysia()
   .derive(({ request, set }) => {
@@ -71,15 +72,12 @@ const app = new Elysia()
     cors({
       origin: (request) => {
         const origin = request.headers.get('origin');
-        if (!origin) return true;
-        if (origin === config.frontendUrl || origin === 'http://localhost:5173' || origin === 'http://localhost:4173') {
-          return true;
-        }
-        // Allow Vercel preview & production deployments
-        if (origin.endsWith('.vercel.app')) {
-          return true;
-        }
-        return false;
+        return isOriginAllowed(origin, {
+          frontendUrl: config.frontendUrl,
+          betterAuthUrl: config.betterAuthUrl,
+          nodeEnv: config.nodeEnv,
+          extraOrigins: process.env['CORS_ALLOWED_ORIGINS'],
+        });
       },
       credentials: true,
     }),

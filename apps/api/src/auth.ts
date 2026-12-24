@@ -8,6 +8,7 @@ import { asc, eq } from 'drizzle-orm';
 import { db } from './db/index';
 import * as schema from './db/schema';
 import { config } from './config';
+import { getBetterAuthTrustedOrigins } from './utils/cors-policy';
 
 export const MAX_ACTIVE_SESSIONS = 3;
 
@@ -58,13 +59,12 @@ export const auth = betterAuth({
 
   baseURL: config.betterAuthUrl,
   secret: config.betterAuthSecret,
-  trustedOrigins: [
-    config.frontendUrl,
-    config.betterAuthUrl,
-    'https://*.vercel.app',
-    'http://localhost:4173',
-    'http://localhost:5173',
-  ],
+  trustedOrigins: getBetterAuthTrustedOrigins({
+    frontendUrl: config.frontendUrl,
+    betterAuthUrl: config.betterAuthUrl,
+    nodeEnv: config.nodeEnv,
+    extraOrigins: process.env['CORS_ALLOWED_ORIGINS'],
+  }),
 });
 
 export const hasRole = (user: { role?: string }, role: string) => {
