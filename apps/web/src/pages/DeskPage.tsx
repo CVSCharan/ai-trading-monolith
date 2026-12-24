@@ -17,7 +17,7 @@ import { QueryErrorState } from '../components/ui/query-feedback';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { AsOf } from '../components/ui/as-of';
-import { PageGuide } from '../components/ui/PageGuide';
+import { InfoTip, PageGuide } from '../components/ui/PageGuide';
 import { FlashNumber } from '../components/ui/flash-number';
 import { SkeletonTable } from '../components/ui/skeleton';
 import { useTableSort, SortableHeaderCell } from '../components/ui/sortable-table';
@@ -106,6 +106,39 @@ function pnlClass(value: unknown): string {
   return tone === 'up' ? 'text-emerald-400' : tone === 'down' ? 'text-rose-400' : 'text-slate-300';
 }
 
+/** Plain-English meaning of a broker order status, shown under the raw badge. */
+function orderStatusPlainEnglish(status: string): string {
+  const s = status.toUpperCase();
+  if (s === 'FILLED' || s === 'COMPLETE' || s === 'COMPLETED' || s === 'TRADED') return 'Done: your order was fully executed.';
+  if (s === 'REJECTED') return 'Rejected: broker did not accept this order.';
+  if (s === 'CANCELLED' || s === 'CANCELED') return 'Cancelled: this order was withdrawn before execution.';
+  if (s === 'FAILED') return 'Failed: the order could not be sent to the broker.';
+  if (s === 'PARTIALLY_FILLED') return 'Partly filled: some quantity executed, the rest is pending.';
+  if (s === 'PENDING' || s === 'OPEN' || s === 'PLACED') return 'Waiting: sent to the broker, not executed yet.';
+  if (s === 'TRIGGER_PENDING') return 'Waiting for trigger price to be hit.';
+  if (s === 'MODIFIED') return 'Changed: price or quantity was updated.';
+  return 'Status reported by the broker.';
+}
+
+/** Plain-English one-line summary of the open positions book. */
+function positionsPlainEnglish(
+  mode: 'paper' | 'live',
+  positions: PositionRow[],
+  unrealizedPnl: number,
+): string {
+  if (positions.length === 0) {
+    return mode === 'paper'
+      ? 'Nothing is open in your paper book. You have no simulated risk right now.'
+      : 'Nothing is open in your live book. No real capital is at risk right now.';
+  }
+  const direction = unrealizedPnl >= 0 ? 'up' : 'down';
+  return `${positions.length} open ${mode} position${positions.length === 1 ? '' : 's'} worth ${formatSignedINR(unrealizedPnl)} ${direction}. ${
+    mode === 'paper'
+      ? 'Use Close on any row to square it off at a price you choose.'
+      : 'Manage or exit them from the Live Trading Desk.'
+  }`;
+}
+
 export function DeskPage() {
   const { isSuperAdmin } = useAuth();
   const qc = useQueryClient();
@@ -187,6 +220,7 @@ export function DeskPage() {
   const positionRows = positions.data?.positions ?? [];
   const portfolio = portfolioData?.portfolio;
   const dayPnl = toNumber(portfolio?.dailyPnl);
+  const openUnrealized = positionRows.reduce((sum, p) => sum + toNumber(p.unrealizedPnl), 0);
 
   const openCloseDialog = (row: PositionRow) => {
     setClosing(row);
@@ -263,7 +297,10 @@ export function DeskPage() {
       <div className="grid gap-3 sm:grid-cols-3">
         <Card>
           <CardContent className="pt-4 text-xs">
-            <div className="text-slate-400">Paper Cash</div>
+            <div className="text-slate-400 inline-flex items-center">
+              Paper Cash
+              <InfoTip label="Paper Cash" text="Unallocated virtual cash left in your paper trading account." />
+            </div>
             <div className="mt-1 text-base font-semibold text-white">
               <FlashNumber value={portfolio ? toNumber(portfolio.cashBalance) : null} formatted={formatINR2(portfolio?.cashBalance)} />
             </div>
@@ -271,7 +308,10 @@ export function DeskPage() {
         </Card>
         <Card>
           <CardContent className="pt-4 text-xs">
-            <div className="text-slate-400">Paper Total Value</div>
+            <div className="text-slate-400 inline-flex items-center">
+              Paper Total Value
+              <InfoTip label="Paper Total Value" text="Paper Cash plus current mark-to-market value of all open paper positions." />
+            </div>
             <div className="mt-1 text-base font-semibold text-sky-300">
               <FlashNumber value={portfolio ? toNumber(portfolio.totalValue) : null} formatted={formatINR2(portfolio?.totalValue)} />
             </div>
@@ -279,7 +319,10 @@ export function DeskPage() {
         </Card>
         <Card>
           <CardContent className="pt-4 text-xs">
-            <div className="text-slate-400">Paper Day P&amp;L</div>
+            <div className="text-slate-400 inline-flex items-center">
+              Paper Day P&amp;L
+              <InfoTip label="Paper Day P&L" text="Net profit or loss booked today plus unrealized MTM on open trades." />
+            </div>
             <div className={`mt-1 text-base font-semibold ${pnlClass(dayPnl)}`}>
               <FlashNumber value={dayPnl} formatted={formatSignedINR(dayPnl)} />
             </div>
@@ -320,6 +363,19 @@ export function DeskPage() {
               )}
             </CardHeader>
             <CardContent>
+              {!positionsError && !positions.isLoading && (
+                <p
+                  className={`mb-3 rounded-lg border px-3 py-2 text-xs ${
+                    positionRows.length === 0
+                      ? 'border-slate-800 bg-slate-950/60 text-slate-300'
+                      : openUnrealized >= 0
+                        ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-200'
+                        : 'border-rose-500/25 bg-rose-500/10 text-rose-200'
+                  }`}
+                >
+                  {positionsPlainEnglish(mode, positionRows, openUnrealized)}
+                </p>
+              )}
               {positionsError ? (
                 <QueryErrorState error={positionsError} onRetry={() => void positions.refetch()} title="Positions unavailable" />
               ) : positions.isLoading ? (
@@ -431,6 +487,9 @@ export function DeskPage() {
                         </TableCell>
                         <TableCell>
                           <Badge variant={statusVariant(o.status)}>{o.status}</Badge>
+                          <div className="mt-1 max-w-[220px] text-[11px] leading-snug text-slate-400">
+                            {orderStatusPlainEnglish(o.status)}
+                          </div>
                         </TableCell>
                         <TableCell className="text-right text-xs text-slate-400">
                           {new Date(o.placedAt).toLocaleTimeString('en-IN')}

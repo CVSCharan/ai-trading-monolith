@@ -155,10 +155,13 @@ export function StrategyBuilderPage() {
               onChange={(e) => setExecutionMode(e.target.value as 'DEEP_ITM_BUY' | 'ATM_BUY' | 'ATM_SELL')}
               className="mt-1"
             >
-              <option value="DEEP_ITM_BUY">DEEP_ITM_BUY</option>
-              <option value="ATM_BUY">ATM_BUY</option>
-              <option value="ATM_SELL">ATM_SELL</option>
+              <option value="DEEP_ITM_BUY">DEEP_ITM_BUY — Buy deep in-the-money options</option>
+              <option value="ATM_BUY">ATM_BUY — Buy at-the-money options</option>
+              <option value="ATM_SELL">ATM_SELL — Sell at-the-money options</option>
             </Select>
+            <span className="mt-1 block text-[11px] text-slate-500">
+              How the trade is placed: buying pays premium for limited risk; selling collects premium with higher risk.
+            </span>
           </label>
 
           <label className="text-xs text-slate-400">
@@ -257,6 +260,9 @@ export function StrategyBuilderPage() {
                   onChange={(e) => setMinAdx(Number(e.target.value))}
                   className="mt-1 font-mono"
                 />
+                <span className="mt-1 block text-[11px] text-slate-500">
+                  Trend strength needed to trade. Higher skips more sideways, choppy markets.
+                </span>
               </label>
               <label className="text-xs text-slate-400">
                 Min Confluence (1–4)
@@ -268,6 +274,9 @@ export function StrategyBuilderPage() {
                   onChange={(e) => setMinConfluence(Number(e.target.value))}
                   className="mt-1 font-mono"
                 />
+                <span className="mt-1 block text-[11px] text-slate-500">
+                  How many indicators must agree before entry. Higher means fewer, higher-quality signals.
+                </span>
               </label>
               <label className="text-xs text-slate-400">
                 Breakeven Lock (R)
@@ -280,6 +289,9 @@ export function StrategyBuilderPage() {
                   onChange={(e) => setBreakevenAtR(Number(e.target.value))}
                   className="mt-1 font-mono"
                 />
+                <span className="mt-1 block text-[11px] text-slate-500">
+                  Once profit reaches this multiple of the risk taken, stop-loss moves to entry (no loss).
+                </span>
               </label>
               <label className="text-xs text-slate-400">
                 Partial Scale-Out (R)
@@ -292,6 +304,9 @@ export function StrategyBuilderPage() {
                   onChange={(e) => setPartialScaleOutAtR(Number(e.target.value))}
                   className="mt-1 font-mono"
                 />
+                <span className="mt-1 block text-[11px] text-slate-500">
+                  Profit multiple at which part of the position is sold to bank gains.
+                </span>
               </label>
               <label className="text-xs text-slate-400">
                 Runner Trail Mode
@@ -300,10 +315,13 @@ export function StrategyBuilderPage() {
                   onChange={(e) => setRunnerTrailMode(e.target.value as 'EMA_21' | 'SUPERTREND' | 'ATR_CHANDELIER')}
                   className="mt-1"
                 >
-                  <option value="EMA_21">21 EMA Structure</option>
-                  <option value="SUPERTREND">SuperTrend (10,3)</option>
-                  <option value="ATR_CHANDELIER">ATR Chandelier (2.5x)</option>
+                  <option value="EMA_21">21 EMA Structure — trail below 21 EMA</option>
+                  <option value="SUPERTREND">SuperTrend (10,3) — trail on trend flip</option>
+                  <option value="ATR_CHANDELIER">ATR Chandelier (2.5x) — trail by volatility</option>
                 </Select>
+                <span className="mt-1 block text-[11px] text-slate-500">
+                  How the remaining &quot;runner&quot; position is trailed to capture a larger move.
+                </span>
               </label>
             </div>
           </div>

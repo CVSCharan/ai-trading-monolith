@@ -9,17 +9,17 @@
 
 | Ticket | Title | Track |
 |--------|-------|-------|
-| S21-001 | UX Phase C: Command Center & Desk 3-second scan simplification | UX |
-| S21-002 | UX Phase D: Split `SettingsPage` into focused tabs + guided flows | UX |
 | S21-003 | Activate `BOT_API_KEY`, `BOT_WEBHOOK_SECRET`, Telegram alerts, and n8n/OpenBot scraper | AI Agents |
 | S21-004 | Multi-day Paper burn-in + Groww/Upstox static IP (`129.225.122.202`) registration | Production |
 
 ---
 
-## ✅ DONE (Sprint 20 Releases)
+## ✅ DONE (Sprint 21 & Sprint 20)
 
 | Ticket | Title | Completed |
 |--------|-------|-----------|
+| S21-002 | Settings horizontal section tabs & `PageGuide` (PR #29) | 2026-12-24 |
+| S21-001 | Dashboard & Desk 3-second scan `PortfolioBar` + `InfoTip` + Quick Start (PR #29) | 2026-12-24 |
 | S20-005 | Scoped Bearer bot auth, signed `POST /api/webhooks/bot`, & `packages/mcp-server` (PRs #25, #26) | 2026-12-22 |
 | S20-004 | `AuthContext` async fix, `BackendWakeGate`, `PageGuide`/`InfoTip`, & `MarketPulse` overhaul (PRs #21–#24) | 2026-12-22 |
 | S20-003 | Hybrid ₹0 rollout: Vercel Web + Render Free API + Oracle Always Free Static-IP Engine (`129.225.122.202`) | 2026-12-21 |
