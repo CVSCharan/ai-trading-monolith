@@ -153,23 +153,36 @@ export function classifyHeadlineDeterministic(
   return { sentiment, impactLevel, eventType, aiRationale, suggestedRegime };
 }
 
+export function resolveLlmConfig(env: Record<string, string | undefined> = process.env): {
+  apiKey: string | null;
+  endpointUrl: string;
+  model: string;
+} {
+  const rawKey = env['OPENAI_API_KEY']?.trim();
+  const apiKey = rawKey && !rawKey.startsWith('your-') ? rawKey : null;
+  const rawBase = (env['OPENAI_BASE_URL']?.trim() || 'https://api.openai.com/v1').replace(/\/+$/, '');
+  const endpointUrl = rawBase.endsWith('/chat/completions') ? rawBase : `${rawBase}/chat/completions`;
+  const model = env['OPENAI_MODEL']?.trim() || 'gpt-4o-mini';
+  return { apiKey, endpointUrl, model };
+}
+
 async function classifyHeadlineWithOptionalLLM(
   title: string,
   summary: string,
   symbol: string | null
 ): Promise<Omit<AnalyzedNewsItem, 'symbol' | 'title' | 'summary' | 'source' | 'url' | 'publishedAt'>> {
-  const openAiKey = process.env['OPENAI_API_KEY'];
-  if (openAiKey && !openAiKey.startsWith('your-')) {
+  const llm = resolveLlmConfig();
+  if (llm.apiKey) {
     try {
-      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      const res = await fetch(llm.endpointUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${openAiKey}`,
+          Authorization: `Bearer ${llm.apiKey}`,
         },
         signal: AbortSignal.timeout(6_000),
         body: JSON.stringify({
-          model: 'gpt-4o-mini',
+          model: llm.model,
           temperature: 0.1,
           response_format: { type: 'json_object' },
           messages: [
@@ -189,9 +202,10 @@ async function classifyHeadlineWithOptionalLLM(
         const data = (await res.json()) as {
           choices?: Array<{ message?: { content?: string } }>;
         };
-        const raw = data.choices?.[0]?.message?.content;
+        const raw = data.choices?.[0]?.message?.content?.trim();
         if (raw) {
-          const parsed = JSON.parse(raw) as Partial<AnalyzedNewsItem>;
+          const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+          const parsed = JSON.parse(cleaned) as Partial<AnalyzedNewsItem>;
           if (parsed.sentiment && parsed.impactLevel && parsed.eventType && parsed.aiRationale) {
             return {
               sentiment: parsed.sentiment,
