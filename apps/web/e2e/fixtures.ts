@@ -21,8 +21,11 @@ export async function apiReachable(): Promise<boolean> {
   }
 }
 
-/** Sign in through the API and return the raw Cookie header value. */
+let cachedCookie: string | null = null;
+
+/** Sign in once through the API and reuse the raw Cookie header value across specs. */
 export async function loginCookie(): Promise<string> {
+  if (cachedCookie) return cachedCookie;
   const res = await fetch(`${API_URL}/api/auth/sign-in/email`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
@@ -31,10 +34,11 @@ export async function loginCookie(): Promise<string> {
   if (!res.ok) throw new Error(`Demo login failed: HTTP ${res.status} ${await res.text()}`);
   const setCookie = res.headers.get('set-cookie');
   if (!setCookie) throw new Error('Login response had no set-cookie header');
-  return setCookie
+  cachedCookie = setCookie
     .split(/,(?=[^;]+?=)/) // multiple cookies may be joined
     .map((c) => c.split(';')[0]!.trim())
     .join('; ');
+  return cachedCookie;
 }
 
 export const test = base.extend<{ authedPage: import('@playwright/test').Page }>({

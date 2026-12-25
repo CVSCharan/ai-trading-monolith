@@ -13,7 +13,9 @@ export default defineConfig({
   testDir: './e2e',
   // Named *.e2e.ts (not *.spec.ts) so Bun's unit runner never discovers them.
   testMatch: '**/*.e2e.ts',
-  fullyParallel: true,
+  // Serial execution avoids parallel cold-Vite compile timeouts and Better Auth MAX_ACTIVE_SESSIONS=3 collisions.
+  fullyParallel: false,
+  workers: 1,
   // Vite compiles routes on demand; give cold parallel workers room to settle.
   expect: { timeout: 15_000 },
   forbidOnly: !!process.env['CI'],

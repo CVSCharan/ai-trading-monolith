@@ -1,0 +1,16 @@
+# Narrow allowlist for synthetic NSE/BSE option contract identifiers (growwToken)
+# in test fixtures and seed data. Never disable generic-api-key globally.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic NSE/BSE option contract symbols used as growwToken in test fixtures and seed data"
+condition = "AND"
+paths = [
+  '''apps/api/src/db/seed\.ts''',
+  '''packages/strategy-core/test/instrument-resolver\.test\.ts''',
+  '''packages/strategy-core/test/test-utils\.ts''',
+]
+regexes = [
+  '''(?:NIFTY|BANKNIFTY|FINNIFTY)[0-9]{2}[A-Z]{3}[0-9]+(?:CE|PE)''',
+]

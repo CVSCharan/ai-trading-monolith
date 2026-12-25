@@ -40,6 +40,7 @@ import { alertRoutes } from './routes/alerts';
 import { aiRoutes } from './routes/ai';
 import { webhookRoutes } from './routes/webhooks';
 import { auth } from './auth';
+import { isOriginAllowed } from './utils/cors-policy';
 
 const app = new Elysia()
   .derive(({ request, set }) => {
@@ -71,22 +72,19 @@ const app = new Elysia()
     cors({
       origin: (request) => {
         const origin = request.headers.get('origin');
-        if (!origin) return true;
-        if (origin === config.frontendUrl || origin === 'http://localhost:5173' || origin === 'http://localhost:4173') {
-          return true;
-        }
-        // Allow Vercel preview & production deployments
-        if (origin.endsWith('.vercel.app')) {
-          return true;
-        }
-        return false;
+        return isOriginAllowed(origin, {
+          frontendUrl: config.frontendUrl,
+          betterAuthUrl: config.betterAuthUrl,
+          nodeEnv: config.nodeEnv,
+          extraOrigins: process.env['CORS_ALLOWED_ORIGINS'],
+        });
       },
       credentials: true,
     }),
   )
   .use(jwt({ name: 'auth', secret: config.betterAuthSecret }))
   .use(swagger({ path: '/api-docs' }))
-  .use(createRateLimitPlugin({ name: 'api-global', maxRequests: 100, windowMs: 60_000 }))
+  .use(createRateLimitPlugin({ name: 'api-global', maxRequests: 300, windowMs: 60_000 }))
   .use(authPlugin)
   .use(wsPlugin)
   .use(userRoutes)
@@ -123,6 +121,45 @@ const app = new Elysia()
       return { status: 'degraded', db: 'disconnected', host: readHostMetrics(), timestamp: new Date().toISOString() };
     }
   })
+  .use(
+    new Elysia()
+      .use(createRateLimitPlugin({ name: 'csp-report', maxRequests: 30, windowMs: 60_000 }))
+      .post(
+        '/api/csp-report',
+        ({ body, request, set }) => {
+          const contentLength = Number(request.headers.get('content-length') ?? '0');
+          if (Number.isFinite(contentLength) && contentLength > 8192) {
+            set.status = 413;
+            return { error: 'CSP report payload too large' };
+          }
+          const textBody = typeof body === 'string' ? body : JSON.stringify(body ?? '');
+          if (textBody.length > 8192) {
+            set.status = 413;
+            return { error: 'CSP report payload too large' };
+          }
+          const raw = typeof body === 'string' ? (() => { try { return JSON.parse(body); } catch { return null; } })() : body;
+          const report = (raw && typeof raw === 'object' && 'csp-report' in raw
+            ? (raw as Record<string, unknown>)['csp-report']
+            : raw) as Record<string, unknown> | null;
+          const sanitizeUri = (val: unknown): string | undefined =>
+            typeof val === 'string' ? val.split(/[?#]/)[0]?.slice(0, 160) : undefined;
+          if (report && typeof report === 'object') {
+            logger.warn(
+              {
+                blockedUri: sanitizeUri(report['blocked-uri']),
+                violatedDirective: typeof report['violated-directive'] === 'string' ? report['violated-directive'].slice(0, 100) : undefined,
+                effectiveDirective: typeof report['effective-directive'] === 'string' ? report['effective-directive'].slice(0, 100) : undefined,
+                documentUri: sanitizeUri(report['document-uri']),
+              },
+              'CSP violation report',
+            );
+          }
+          set.status = 204;
+          return '';
+        },
+        { parse: 'text' },
+      ),
+  )
   .get('/favicon.ico', ({ set }) => {
     set.status = 204;
     return '';
