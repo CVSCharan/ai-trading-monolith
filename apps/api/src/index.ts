@@ -121,6 +121,25 @@ const app = new Elysia()
       return { status: 'degraded', db: 'disconnected', host: readHostMetrics(), timestamp: new Date().toISOString() };
     }
   })
+  .post('/api/csp-report', ({ body, set }) => {
+    const raw = typeof body === 'string' ? (() => { try { return JSON.parse(body); } catch { return null; } })() : body;
+    const report = (raw && typeof raw === 'object' && 'csp-report' in raw
+      ? (raw as Record<string, unknown>)['csp-report']
+      : raw) as Record<string, unknown> | null;
+    if (report && typeof report === 'object') {
+      logger.warn(
+        {
+          blockedUri: typeof report['blocked-uri'] === 'string' ? report['blocked-uri'].slice(0, 200) : undefined,
+          violatedDirective: typeof report['violated-directive'] === 'string' ? report['violated-directive'].slice(0, 120) : undefined,
+          effectiveDirective: typeof report['effective-directive'] === 'string' ? report['effective-directive'].slice(0, 120) : undefined,
+          documentUri: typeof report['document-uri'] === 'string' ? report['document-uri'].slice(0, 200) : undefined,
+        },
+        'CSP violation report',
+      );
+    }
+    set.status = 204;
+    return '';
+  })
   .get('/favicon.ico', ({ set }) => {
     set.status = 204;
     return '';

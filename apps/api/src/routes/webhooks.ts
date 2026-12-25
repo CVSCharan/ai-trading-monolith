@@ -9,7 +9,7 @@ import { logger } from '../logger';
 import { createRateLimitPlugin } from '../middleware/rate-limit-middleware';
 import { verifyWebhookSignature } from '../services/bot-auth';
 
-const REPLAY_TTL_MS = 300_000;
+const REPLAY_TTL_MS = 660_000;
 
 export function buildWebhookReplayKey(timestampHeader: string, signatureHeader: string): string {
   const digest = createHash('sha256')
@@ -19,12 +19,18 @@ export function buildWebhookReplayKey(timestampHeader: string, signatureHeader: 
   return `wh:${digest}`;
 }
 
+type DbExecutor = Pick<typeof db, 'insert' | 'delete'>;
+
 /**
  * Atomically claims a webhook delivery key in Postgres (`verification` table)
- * so an intercepted valid request cannot be replayed within the ±300s HMAC window.
- * Returns true if this is the first delivery, false if it is a replay.
+ * inside the caller's transaction so an intercepted valid request cannot be
+ * replayed within the ±300s HMAC window, while a crash/failure rolls back the claim.
  */
-async function claimDurableWebhookReplayKey(replayKey: string, nowMs = Date.now()): Promise<boolean> {
+export async function claimDurableWebhookReplayKey(
+  executor: DbExecutor,
+  replayKey: string,
+  nowMs = Date.now(),
+): Promise<boolean> {
   const now = new Date(nowMs);
   const expiresAt = new Date(nowMs + REPLAY_TTL_MS);
 
@@ -36,7 +42,7 @@ async function claimDurableWebhookReplayKey(replayKey: string, nowMs = Date.now(
       .catch(() => undefined);
   }
 
-  const inserted = await db
+  const inserted = await executor
     .insert(verification)
     .values({
       id: replayKey,
@@ -50,11 +56,11 @@ async function claimDurableWebhookReplayKey(replayKey: string, nowMs = Date.now(
   if (inserted.length > 0) return true;
 
   // If an expired row somehow collided, prune expired row and retry once atomically.
-  await db
+  await executor
     .delete(verification)
     .where(and(eq(verification.id, replayKey), lt(verification.expiresAt, now)));
 
-  const retried = await db
+  const retried = await executor
     .insert(verification)
     .values({
       id: replayKey,
@@ -130,8 +136,44 @@ export const webhookRoutes = new Elysia({ prefix: '/api/webhooks' })
       }
 
       const replayKey = buildWebhookReplayKey(timestampHeader!, signatureHeader!);
-      const firstSeen = await claimDurableWebhookReplayKey(replayKey);
-      if (!firstSeen) {
+
+      const rows =
+        parsed.data.type === 'news_batch'
+          ? parsed.data.items.map((item) => ({
+              symbol: item.symbol ? item.symbol.trim().toUpperCase() : null,
+              title: item.title.trim(),
+              summary: item.summary,
+              source: item.source.trim(),
+              url: item.url.trim(),
+              publishedAt: item.publishedAt ? new Date(item.publishedAt) : new Date(),
+              sentiment: item.sentiment,
+              impactLevel: item.impactLevel,
+              eventType: item.eventType.trim().toUpperCase(),
+              aiRationale: item.aiRationale,
+              suggestedRegime: item.suggestedRegime,
+            }))
+          : [];
+
+      const outcome = await db.transaction(async (tx) => {
+        const firstSeen = await claimDurableWebhookReplayKey(tx, replayKey);
+        if (!firstSeen) {
+          return { duplicate: true as const, insertedCount: 0 };
+        }
+
+        if (rows.length === 0) {
+          return { duplicate: false as const, insertedCount: 0 };
+        }
+
+        const inserted = await tx
+          .insert(marketNews)
+          .values(rows)
+          .onConflictDoNothing({ target: marketNews.url })
+          .returning({ id: marketNews.id });
+
+        return { duplicate: false as const, insertedCount: inserted.length };
+      });
+
+      if (outcome.duplicate) {
         set.status = 409;
         return { error: 'Duplicate or replayed webhook delivery' };
       }
@@ -140,28 +182,8 @@ export const webhookRoutes = new Elysia({ prefix: '/api/webhooks' })
         return { ok: true, type: 'ping', receivedAt: new Date().toISOString() };
       }
 
-      const rows = parsed.data.items.map((item) => ({
-        symbol: item.symbol ? item.symbol.trim().toUpperCase() : null,
-        title: item.title.trim(),
-        summary: item.summary,
-        source: item.source.trim(),
-        url: item.url.trim(),
-        publishedAt: item.publishedAt ? new Date(item.publishedAt) : new Date(),
-        sentiment: item.sentiment,
-        impactLevel: item.impactLevel,
-        eventType: item.eventType.trim().toUpperCase(),
-        aiRationale: item.aiRationale,
-        suggestedRegime: item.suggestedRegime,
-      }));
-
-      const inserted = await db
-        .insert(marketNews)
-        .values(rows)
-        .onConflictDoNothing({ target: marketNews.url })
-        .returning({ id: marketNews.id });
-
-      logger.info({ received: rows.length, inserted: inserted.length }, 'Processed signed bot news_batch webhook');
-      return { ok: true, received: rows.length, inserted: inserted.length };
+      logger.info({ received: rows.length, inserted: outcome.insertedCount }, 'Processed signed bot news_batch webhook');
+      return { ok: true, received: rows.length, inserted: outcome.insertedCount };
     },
     { parse: 'text' },
   );
