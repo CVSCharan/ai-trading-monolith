@@ -5,6 +5,7 @@ useDefault = true
 
 [[allowlists]]
 description = "Synthetic NSE/BSE option contract symbols used as growwToken in test fixtures and seed data"
+condition = "AND"
 paths = [
   '''apps/api/src/db/seed\.ts''',
   '''packages/strategy-core/test/instrument-resolver\.test\.ts''',

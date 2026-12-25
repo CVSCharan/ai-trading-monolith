@@ -116,7 +116,7 @@ export function createRateLimitPlugin(options: {
 }) {
   const limiter = new SlidingWindowRateLimiter(options.maxRequests, options.windowMs);
 
-  return new Elysia({ name: options.name }).onBeforeHandle(async ({ request, set }) => {
+  return new Elysia({ name: options.name }).onBeforeHandle({ as: 'scoped' }, async ({ request, set }) => {
     const ip =
       request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
       request.headers.get('x-real-ip') ??

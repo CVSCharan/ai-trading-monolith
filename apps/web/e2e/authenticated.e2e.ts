@@ -15,7 +15,7 @@ test.describe('authenticated desk flows', () => {
   test('demo session reaches the desk with its tabs and mode toggle', async ({ authedPage: page }) => {
     await page.goto('/desk');
 
-    await expect(page.getByRole('heading', { name: 'Trading Desk' })).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByRole('heading', { name: 'Trading Desk' }).first()).toBeVisible({ timeout: 45_000 });
     await expect(page.getByRole('tab', { name: 'Positions' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Orders' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Trade History' })).toBeVisible();
@@ -32,15 +32,29 @@ test.describe('authenticated desk flows', () => {
     await expect(page.locator('tbody tr').first()).toBeVisible();
   });
 
-  // DEMO is read-only, so closing a position must be disabled, not merely hidden.
+  // DEMO is read-only, so closing a position must be disabled in UI and rejected by API.
   test('demo role cannot close a position', async ({ authedPage: page }) => {
     await page.goto('/desk');
-    const closeButtons = page.getByRole('button', { name: 'Close' });
+    const closeButtons = page.locator('table button:has-text("Close")');
+    await expect(closeButtons.first()).toBeVisible({ timeout: 15_000 });
     const count = await closeButtons.count();
-    if (count === 0) test.skip(true, 'No open paper positions to close');
+    expect(count).toBeGreaterThan(0);
     for (let i = 0; i < count; i++) {
       await expect(closeButtons.nth(i)).toBeDisabled();
     }
+
+    // Verify direct API requests cannot bypass UI restrictions
+    const posRes = await page.request.get('/api/paper/positions');
+    expect(posRes.ok()).toBe(true);
+    const posData = (await posRes.json()) as { positions?: Array<{ id: string }> };
+    const firstOpenId = posData.positions?.[0]?.id;
+    expect(firstOpenId).toBeTruthy();
+
+    const closeRes = await page.request.post(`/api/paper/close/${firstOpenId}`, { data: {} });
+    expect(closeRes.status()).toBe(403);
+
+    const liveRes = await page.request.post('/api/live/enable', { data: {} });
+    expect(liveRes.status()).toBe(403);
   });
 
   test('settings pages render for the demo operator', async ({ authedPage: page }) => {
@@ -49,8 +63,9 @@ test.describe('authenticated desk flows', () => {
     await expect(page.getByRole('switch', { name: 'Enable compact density' })).toBeVisible();
 
     // Toggling density persists across navigation.
-    await page.getByRole('switch', { name: 'Enable compact density' }).click();
-    await page.goto('/');
+    const densitySwitch = page.getByRole('switch', { name: 'Enable compact density' });
+    await densitySwitch.click();
+    await expect(densitySwitch).toBeChecked();
     await page.goto('/desk');
     await expect(page.locator('.density-compact').first()).toBeVisible();
     await page.goto('/settings/appearance');

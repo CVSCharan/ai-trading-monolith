@@ -95,7 +95,7 @@ async function sendResetEmail(email: string, resetUrl: string): Promise<void> {
 
 export const authExtraRoutes = new Elysia({ prefix: '/api/auth' })
   .use(authPlugin)
-  .use(createRateLimitPlugin({ name: 'auth-extra', maxRequests: 20, windowMs: 60_000 }))
+  .use(createRateLimitPlugin({ name: 'auth-extra', maxRequests: 120, windowMs: 60_000 }))
 
   // ── GET /api/auth/session ─────────────────────────────────────
   .get('/session', async ({ userId, userRole, sessionUser, set }) => {

@@ -5,9 +5,9 @@
 // ============================================
 
 import { db } from './index';
-import { instruments, costConfigs, userProfiles, paperPortfolios, paperTrades } from './schema';
+import { instruments, costConfigs, userProfiles, paperPortfolios, paperPositions, paperTrades } from './schema';
 import { user, account } from './better-auth-schema';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { hashPassword as betterAuthHashPassword } from 'better-auth/crypto';
 import { logger } from '../logger';
 
@@ -361,6 +361,26 @@ export async function seed(): Promise<void> {
       await db.insert(paperTrades).values({ ...trade, portfolioId });
     }
     logger.info({ count: demoTrades.length }, 'Seeded demo paper trades (100+ verified trades)');
+  }
+
+  // Ensure deterministic open paper position exists for RBAC / E2E close-protection tests
+  const existingOpen = await db
+    .select({ id: paperPositions.id })
+    .from(paperPositions)
+    .where(and(eq(paperPositions.portfolioId, portfolioId), isNull(paperPositions.closedAt)))
+    .limit(1);
+
+  if (existingOpen.length === 0) {
+    await db.insert(paperPositions).values({
+      portfolioId,
+      optionSymbol: 'NIFTY24JAN24000CE',
+      side: 'LONG',
+      quantity: 75,
+      avgEntryPrice: '150.0000',
+      currentPrice: '162.5000',
+      unrealizedPnl: '937.50',
+    });
+    logger.info('Seeded 1 deterministic open demo paper position');
   }
 
   logger.info('Seed complete ✅');

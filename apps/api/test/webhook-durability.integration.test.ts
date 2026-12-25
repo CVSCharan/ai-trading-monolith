@@ -32,9 +32,7 @@ describe.skipIf(!INTEGRATION_DB_URL)('Webhook durability & Postgres replay integ
   });
 
   afterAll(async () => {
-    if (pgClient) {
-      await pgClient.end({ timeout: 5 });
-    }
+    // Shared pgClient singleton is cleaned up when the test process exits.
   });
 
   async function sendWebhook(body: string, ts: string, sig: string): Promise<Response> {
