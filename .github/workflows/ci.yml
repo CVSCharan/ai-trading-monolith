@@ -40,7 +40,7 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Run tests
-        run: TZ=${{ matrix.tz }} bun test
+        run: TZ=${{ matrix.tz }} bun run test:unit
         env:
           TZ: ${{ matrix.tz }}
 

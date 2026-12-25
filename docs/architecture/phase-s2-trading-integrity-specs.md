@@ -63,6 +63,15 @@
 
 ## Appendix B — CSP Enforcement Checklist (Phase S1.1 → Enforcement)
 
-1. Deploy `Content-Security-Policy-Report-Only` with `report-uri https://ai-trader-api-jpl9.onrender.com/api/csp-report`.
+1. Deploy `Content-Security-Policy-Report-Only` with `report-uri https://ai-trader-api-jpl9.onrender.com/api/csp-report` (`/api/csp-report` enforces 30 req/min rate limit, 8 KB payload cap returning `413`, and query/fragment stripping on URIs).
 2. Verify critical journeys in browser (Login/Passkey, Lightweight Charts, `QuantFieldCanvas` Three.js WebGL, WebSockets, Google Fonts) produce **0** violation logs in Render API logs.
 3. Promote `Content-Security-Policy-Report-Only` → `Content-Security-Policy` in `vercel.json` once 7 days / full regression pass shows zero legitimate violations.
+
+## Appendix C — Production Rollback Procedure
+
+1. **Code Revert:** Revert the merged PR commit(s) on `main` via `git revert -m 1 <merge_commit_sha>` (never rewrite `main` history or rely on local branch deletion).
+2. **Artifact Redeploy:**
+   - **Frontend (Vercel):** Promote the previous verified deployment in Vercel Deployments (instant rollback) or trigger redeploy from reverted `main`.
+   - **API (Render):** Trigger "Manual Deploy → Rollback to previous build" or redeploy from reverted `main`.
+3. **Database & Env Verification:** Confirm `ENABLE_LIVE_TRADING=false` on both Render and Engine VPS; if a dependency upgrade (`drizzle-orm`) is reverted, re-run `drizzle-kit generate --check` / `drizzle-kit push` dry-run to confirm schema parity.
+4. **Post-Rollback Health Checks:** Verify `GET /health` returns HTTP `200` (`db: connected`), `Origin: https://ai-trader.charan-cvs.dev` receives exact ACAO header, `Origin: https://evil-probe.invalid` receives no ACAO header, and `/login` loads cleanly.

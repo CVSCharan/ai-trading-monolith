@@ -63,6 +63,31 @@ describe.skipIf(!INTEGRATION_DB_URL)('Webhook durability & Postgres replay integ
     expect(statuses).toEqual([200, 409, 409, 409, 409]);
   });
 
+  it('rejects duplicate deliveries across two independent API instances sharing Postgres', async () => {
+    const { Elysia } = await import('elysia');
+    const instanceA = new Elysia().use(webhookRoutes);
+    const instanceB = new Elysia().use(webhookRoutes);
+    const nowSec = Math.floor(Date.now() / 1000);
+    const body = JSON.stringify({ type: 'ping', source: 'multi-instance-test' });
+    const { ts, sig } = signPayload(TEST_SECRET, nowSec, body);
+    const makeReq = () =>
+      new Request('http://localhost/api/webhooks/bot', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-webhook-timestamp': ts,
+          'x-webhook-signature': sig,
+        },
+        body,
+      });
+
+    const [resA, resB] = await Promise.all([
+      instanceA.handle(makeReq()),
+      instanceB.handle(makeReq()),
+    ]);
+    expect([resA.status, resB.status].sort()).toEqual([200, 409]);
+  });
+
   it('rejects invalid signatures, expired timestamps, and future timestamps > 300s', async () => {
     const nowSec = Math.floor(Date.now() / 1000);
     const body = JSON.stringify({ type: 'ping', source: 'boundary-test' });

@@ -121,25 +121,45 @@ const app = new Elysia()
       return { status: 'degraded', db: 'disconnected', host: readHostMetrics(), timestamp: new Date().toISOString() };
     }
   })
-  .post('/api/csp-report', ({ body, set }) => {
-    const raw = typeof body === 'string' ? (() => { try { return JSON.parse(body); } catch { return null; } })() : body;
-    const report = (raw && typeof raw === 'object' && 'csp-report' in raw
-      ? (raw as Record<string, unknown>)['csp-report']
-      : raw) as Record<string, unknown> | null;
-    if (report && typeof report === 'object') {
-      logger.warn(
-        {
-          blockedUri: typeof report['blocked-uri'] === 'string' ? report['blocked-uri'].slice(0, 200) : undefined,
-          violatedDirective: typeof report['violated-directive'] === 'string' ? report['violated-directive'].slice(0, 120) : undefined,
-          effectiveDirective: typeof report['effective-directive'] === 'string' ? report['effective-directive'].slice(0, 120) : undefined,
-          documentUri: typeof report['document-uri'] === 'string' ? report['document-uri'].slice(0, 200) : undefined,
+  .use(
+    new Elysia()
+      .use(createRateLimitPlugin({ name: 'csp-report', maxRequests: 30, windowMs: 60_000 }))
+      .post(
+        '/api/csp-report',
+        ({ body, request, set }) => {
+          const contentLength = Number(request.headers.get('content-length') ?? '0');
+          if (Number.isFinite(contentLength) && contentLength > 8192) {
+            set.status = 413;
+            return { error: 'CSP report payload too large' };
+          }
+          const textBody = typeof body === 'string' ? body : JSON.stringify(body ?? '');
+          if (textBody.length > 8192) {
+            set.status = 413;
+            return { error: 'CSP report payload too large' };
+          }
+          const raw = typeof body === 'string' ? (() => { try { return JSON.parse(body); } catch { return null; } })() : body;
+          const report = (raw && typeof raw === 'object' && 'csp-report' in raw
+            ? (raw as Record<string, unknown>)['csp-report']
+            : raw) as Record<string, unknown> | null;
+          const sanitizeUri = (val: unknown): string | undefined =>
+            typeof val === 'string' ? val.split(/[?#]/)[0]?.slice(0, 160) : undefined;
+          if (report && typeof report === 'object') {
+            logger.warn(
+              {
+                blockedUri: sanitizeUri(report['blocked-uri']),
+                violatedDirective: typeof report['violated-directive'] === 'string' ? report['violated-directive'].slice(0, 100) : undefined,
+                effectiveDirective: typeof report['effective-directive'] === 'string' ? report['effective-directive'].slice(0, 100) : undefined,
+                documentUri: sanitizeUri(report['document-uri']),
+              },
+              'CSP violation report',
+            );
+          }
+          set.status = 204;
+          return '';
         },
-        'CSP violation report',
-      );
-    }
-    set.status = 204;
-    return '';
-  })
+        { parse: 'text' },
+      ),
+  )
   .get('/favicon.ico', ({ set }) => {
     set.status = 204;
     return '';
