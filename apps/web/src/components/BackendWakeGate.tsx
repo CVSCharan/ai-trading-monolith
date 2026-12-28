@@ -36,6 +36,24 @@ const HEALTH_POLL_MS = 2500;
 const SHOW_UI_DELAY_MS = 900;
 
 /**
+ * R25-01: Validates HTTP status, JSON content type, and health payload schema
+ * so HTTP 200 HTML suspension/proxy pages are never treated as healthy.
+ */
+export async function isHealthyHealthResponse(res: Response): Promise<boolean> {
+  if (!res.ok) return false;
+  const contentType = res.headers.get('content-type') ?? '';
+  if (!contentType.toLowerCase().includes('application/json')) {
+    return false;
+  }
+  try {
+    const body = (await res.json()) as { status?: unknown; db?: unknown } | null;
+    return Boolean(body && body.status === 'ok' && body.db === 'connected');
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Preflights GET /health when a remote VITE_API_URL is configured.
  * Renders children immediately when warm (<900ms), or shows a helpful
  * wake-up screen with rotating tips during free-tier cold starts.
@@ -57,7 +75,7 @@ export function BackendWakeGate({ children }: { children: React.ReactNode }) {
         cache: 'no-store',
         signal: AbortSignal.timeout(4500),
       });
-      if (res.ok) {
+      if (await isHealthyHealthResponse(res)) {
         if (mountedRef.current) setReady(true);
         return true;
       }

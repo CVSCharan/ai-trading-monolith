@@ -39,7 +39,10 @@ export interface ReconciliationSummary {
 
 export interface EmergencyStopResult {
   cancelledBrokerOrders: number;
+  failedBrokerCancels: number;
   cancelledIntents: number;
+  cancelRequestedIntents: number;
+  openPositionsRemaining: number;
   disabledStrategies: number;
   haltPersisted: boolean;
 }
@@ -282,6 +285,7 @@ export class ReconciliationCoordinator {
 
     for (const [symbol, bp] of brokerMap.entries()) {
       const lp = localMap.get(symbol);
+      const normalizedLocalSide = lp?.side === 'LONG' ? 'BUY' : lp?.side === 'SHORT' ? 'SELL' : lp?.side;
       if (!lp) {
         discrepancies.push({
           kind: 'MISSING_LOCAL_POSITION',
@@ -290,7 +294,7 @@ export class ReconciliationCoordinator {
           brokerQuantity: bp.quantity,
           detail: `Broker holds ${bp.side} ${bp.quantity} ${symbol}, missing in local DB`,
         });
-      } else if (lp.side !== bp.side) {
+      } else if (normalizedLocalSide !== bp.side) {
         discrepancies.push({
           kind: 'SIDE_MISMATCH',
           optionSymbol: symbol,
@@ -401,10 +405,22 @@ export class ReconciliationCoordinator {
   }): Promise<EmergencyStopResult> {
     const book = await this.broker.getOrderBook();
     let cancelledBrokerOrders = 0;
+    let failedBrokerCancels = 0;
+    const failedOrderIds = new Set<string>();
     for (const ord of book) {
       if (ord.status === 'OPEN' || ord.status === 'PARTIAL') {
-        const ok = await this.broker.cancelOrder(ord.orderId);
-        if (ok) cancelledBrokerOrders++;
+        try {
+          const ok = await this.broker.cancelOrder(ord.orderId);
+          if (ok) {
+            cancelledBrokerOrders++;
+          } else {
+            failedBrokerCancels++;
+            failedOrderIds.add(ord.orderId);
+          }
+        } catch {
+          failedBrokerCancels++;
+          failedOrderIds.add(ord.orderId);
+        }
       }
     }
 
@@ -428,19 +444,30 @@ export class ReconciliationCoordinator {
       )) as OrderIntentRow[];
 
     let cancelledIntents = 0;
+    let cancelRequestedIntents = 0;
     for (const intent of openIntents) {
-      await this.intentService.updateIntentWithFencing({
-        intentId: intent.id,
-        expectedStateVersion: intent.stateVersion,
-        fencingEpoch: params.fencingEpoch,
-        leaderLockKey: params.leaderLockKey,
-        userId: params.userId,
-        tradingAccountId: params.tradingAccountId,
-        nextState: 'CANCELLED',
-        lastError: `Emergency stop: ${params.reason}`,
-      });
-      cancelledIntents++;
+      const cancelFailed = Boolean(intent.brokerOrderId && failedOrderIds.has(intent.brokerOrderId));
+      const nextState: OrderIntentState = cancelFailed ? 'CANCEL_REQUESTED' : 'CANCELLED';
+      if (intent.state !== nextState) {
+        await this.intentService.updateIntentWithFencing({
+          intentId: intent.id,
+          expectedStateVersion: intent.stateVersion,
+          fencingEpoch: params.fencingEpoch,
+          leaderLockKey: params.leaderLockKey,
+          userId: params.userId,
+          tradingAccountId: params.tradingAccountId,
+          nextState,
+          lastError: `Emergency stop: ${params.reason}`,
+        });
+      }
+      if (cancelFailed) {
+        cancelRequestedIntents++;
+      } else {
+        cancelledIntents++;
+      }
     }
+
+    const openLocalPositions = await this.getLocalOpenPositions(params.userId, params.executionMode);
 
     const disabledRows = await this.db
       .update(strategies)
@@ -462,7 +489,10 @@ export class ReconciliationCoordinator {
       newValues: {
         executionMode: params.executionMode,
         cancelledBrokerOrders,
+        failedBrokerCancels,
         cancelledIntents,
+        cancelRequestedIntents,
+        openPositionsRemaining: openLocalPositions.length,
         disabledStrategies: disabledRows.length,
         reason: params.reason,
       },
@@ -470,7 +500,10 @@ export class ReconciliationCoordinator {
 
     return {
       cancelledBrokerOrders,
+      failedBrokerCancels,
       cancelledIntents,
+      cancelRequestedIntents,
+      openPositionsRemaining: openLocalPositions.length,
       disabledStrategies: disabledRows.length,
       haltPersisted: true,
     };

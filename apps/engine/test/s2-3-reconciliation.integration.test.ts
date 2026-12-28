@@ -146,9 +146,35 @@ describe.skipIf(!INTEGRATION_DB_URL)('S2.3 Continuous Reconciliation & Emergency
     });
 
     expect(stopRes.cancelledBrokerOrders).toBe(1);
+    expect(stopRes.failedBrokerCancels).toBe(0);
     expect(stopRes.cancelledIntents).toBe(1);
+    expect(stopRes.cancelRequestedIntents).toBe(0);
     expect(stopRes.disabledStrategies).toBe(1);
     expect(stopRes.haltPersisted).toBe(true);
+
+    // R25-04: Restart persistence — a brand-new ReconciliationCoordinator instance reads the persisted halt
+    const freshReconAfterRestart = new ReconciliationCoordinator(db, intentService, broker);
+    const persistedHalt = await freshReconAfterRestart.isTradingHalted(userId, 'paper');
+    expect(persistedHalt.halted).toBe(true);
+
+    await expect(
+      coordinator.submitOrder({
+        userId,
+        tradingAccountId: 'acct-recon-2',
+        executionMode: 'paper',
+        broker: 'simulated',
+        idempotencyKey: `s23-post-stop-blocked-${Date.now()}`,
+        optionSymbol: 'NIFTY24JAN24500CE',
+        side: 'BUY',
+        quantity: 75,
+        limitPrice: '110.0000',
+        fencingEpoch: 1,
+        workerId: 'w-recon',
+        lotSize: 75,
+        tickSize: '0.05',
+        haltChecker: (uid, mode) => freshReconAfterRestart.isTradingHalted(uid, mode),
+      }),
+    ).rejects.toBeInstanceOf(TradingHaltedError);
 
     const [updatedStrat] = await db
       .select()
@@ -168,6 +194,61 @@ describe.skipIf(!INTEGRATION_DB_URL)('S2.3 Continuous Reconciliation & Emergency
       executionMode: 'paper',
       operatorId: 'ops-admin-1',
       reason: 'Reset after emergency stop test',
+    });
+  });
+
+  it('R25-04: does not falsely mark intent CANCELLED when broker cancelOrder fails', async () => {
+    broker.reset();
+    broker.setFaultMode('NORMAL');
+
+    const accepted = await coordinator.submitOrder({
+      userId,
+      tradingAccountId: 'acct-recon-failcancel',
+      executionMode: 'paper',
+      broker: 'simulated',
+      idempotencyKey: `s23-failcancel-${Date.now()}`,
+      optionSymbol: 'NIFTY24JAN24600CE',
+      side: 'BUY',
+      quantity: 75,
+      limitPrice: '115.0000',
+      fencingEpoch: 1,
+      workerId: 'w-recon',
+      lotSize: 75,
+      tickSize: '0.05',
+    });
+
+    const failingBroker = {
+      getOrderBook: () => broker.getOrderBook(),
+      getPositions: () => broker.getPositions(),
+      cancelOrder: async () => false,
+    };
+    const reconWithFail = new ReconciliationCoordinator(db, intentService, failingBroker);
+
+    const res = await reconWithFail.emergencyStop({
+      userId,
+      tradingAccountId: 'acct-recon-failcancel',
+      executionMode: 'paper',
+      fencingEpoch: 1,
+      reason: 'Simulated broker cancel failure',
+    });
+
+    expect(res.cancelledBrokerOrders).toBe(0);
+    expect(res.failedBrokerCancels).toBe(1);
+    expect(res.cancelledIntents).toBe(0);
+    expect(res.cancelRequestedIntents).toBe(1);
+
+    const row = await intentService.getIntentForAccount({
+      intentId: accepted.id,
+      userId,
+      tradingAccountId: 'acct-recon-failcancel',
+    });
+    expect(row?.state).toBe('CANCEL_REQUESTED');
+
+    await reconWithFail.acknowledgeAndClearHalt({
+      userId,
+      executionMode: 'paper',
+      operatorId: 'ops-admin-1',
+      reason: 'Reset after failed-cancel test',
     });
   });
 });
