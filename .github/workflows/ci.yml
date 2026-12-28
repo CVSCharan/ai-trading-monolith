@@ -156,17 +156,23 @@ jobs:
           bun-version: 1.3.13
       - name: Install dependencies
         run: bun install --frozen-lockfile
-      - name: Enforce S1.3 dependency baseline (fail on any new advisory ID or unexpected package)
+      - name: Enforce S1.3 dependency baseline (fail on any new or reintroduced advisory ID)
         run: |
           bun -e '
-            const allowedAdvisoryIds = new Set([
-              1250823, 1251546, 1251581, // cross-spawn (S1.3D)
-              1102341,                   // esbuild (S1.3F)
-              1244623, 1251034,          // minimatch (S1.3D)
-              1124268, 1124272, 1251023, 1251043, // react-router (S1.3C)
-              1119441,                   // uuid via node-cron (S1.3E PR #33)
-              1243066,                   // zod (S1.3B)
-            ]);
+            // Scoped by advisory id + package + owner + review expiry (1119441 uuid remediated in PR #33).
+            const baseline: Record<number, { pkg: string; owner: string; expires: string }> = {
+              1250823: { pkg: "cross-spawn", owner: "S1.3D", expires: "2027-02-01" },
+              1251546: { pkg: "cross-spawn", owner: "S1.3D", expires: "2027-02-01" },
+              1251581: { pkg: "cross-spawn", owner: "S1.3D", expires: "2027-02-01" },
+              1102341: { pkg: "esbuild",     owner: "S1.3F", expires: "2027-03-01" },
+              1244623: { pkg: "minimatch",   owner: "S1.3D", expires: "2027-02-01" },
+              1251034: { pkg: "minimatch",   owner: "S1.3D", expires: "2027-02-01" },
+              1124268: { pkg: "react-router", owner: "S1.3C", expires: "2027-02-01" },
+              1124272: { pkg: "react-router", owner: "S1.3C", expires: "2027-02-01" },
+              1251023: { pkg: "react-router", owner: "S1.3C", expires: "2027-02-01" },
+              1251043: { pkg: "react-router", owner: "S1.3C", expires: "2027-02-01" },
+              1243066: { pkg: "zod",          owner: "S1.3B", expires: "2027-02-01" },
+            };
             const proc = Bun.spawnSync(["bun", "audit", "--json"]);
             const raw = proc.stdout.toString().trim();
             if (!raw || raw === "{}") process.exit(0);
@@ -174,14 +180,15 @@ jobs:
             const unexpected = [];
             for (const [pkg, list] of Object.entries(data)) {
               for (const adv of (list as Array<{ id: number; title: string }>)) {
-                if (!allowedAdvisoryIds.has(adv.id)) {
+                const entry = baseline[adv.id];
+                if (!entry || entry.pkg !== pkg) {
                   unexpected.push(`${pkg}#${adv.id}:${adv.title}`);
                 }
               }
             }
             console.log("Audited packages:", Object.keys(data));
             if (unexpected.length > 0) {
-              console.error("New unapproved advisories detected:", unexpected);
+              console.error("New or reintroduced unapproved advisories:", unexpected);
               process.exit(1);
             }
           '

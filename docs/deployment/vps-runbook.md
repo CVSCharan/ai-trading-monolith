@@ -129,3 +129,22 @@ Terminating a cloud VM does **not** automatically remove all associated infrastr
 - **Block volumes & snapshots:** Verify in the cloud console that the root/data EBS NVMe volume (along with provisioned IOPS/throughput) and any snapshots are deleted when retiring an instance, so unattached volumes are not left behind.
 - **Reserved Public IPv4s:** Release any reserved static IP if the instance is permanently decommissioned (note: releasing an IP also invalidates its broker IP whitelist).
 - **DNS & Vercel env:** Remove or update the `api.<domain>` DNS record and Vercel `VITE_API_URL` / `VITE_WS_URL` if moving hosts.
+
+---
+
+## S1.2R · Controlled Engine Replacement & Rollback Procedure
+
+> **Current Parity Status (2026-12-28):** Running VPS container `ai-trader-engine` is `@sha256:b57de0e4...` (created `2026-12-21`), whereas published GHCR `main` (`5604f8d`) is `@sha256:a77b449d...`. Replace **only** upon explicit deployment approval using pinned manifest digests.
+
+1. **Verify Artifact & Rollback Target:**
+   - Record current running `ImageID` and `RepoDigests` (`docker image inspect ghcr.io/cvscharan/ai-trader-engine:latest`) as the rollback target.
+   - Verify the target GHCR manifest digest (`ghcr.io/cvscharan/ai-trader-engine@sha256:<manifest_digest>`) from the passing `Publish Engine Image` workflow run.
+2. **Quiesce & Graceful Shutdown:**
+   - Confirm `ENABLE_LIVE_TRADING=false` in the target env file.
+   - Stop container gracefully (`docker stop -t 30 ai-trader-engine`) so `TradingScheduler.stop()` halts cron tasks and `LeaderLockService.release()` releases the PostgreSQL advisory lock.
+3. **Deploy Pinned Digest:**
+   - Pull by immutable digest (`docker pull ghcr.io/cvscharan/ai-trader-engine@sha256:<digest>`), recreate `ai-trader-engine` with `ENABLE_LIVE_TRADING=false` and `json-file` log rotation (`max-size=10m`, `max-file=3`).
+4. **Post-Restart Verification:**
+   - Check `curl -sf http://127.0.0.1:3001/ready` returns `{"ready":true,"leader":true,"hostId":"engine-1"}`.
+   - Confirm startup reconciliation (`ReconciliationService`), scheduler registration (`TradingScheduler started`), and `ENABLE_LIVE_TRADING=false` in logs.
+5. **Rollback:** If `/ready` fails or errors appear, `docker stop -t 15 ai-trader-engine` and restart the recorded prior `ImageID` / `RepoDigest`.
