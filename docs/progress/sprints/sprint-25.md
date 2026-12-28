@@ -1,18 +1,23 @@
-# Sprint 25 — Trading Integrity S2.3 & S2.4 (Pending Protected Release Review)
+# Sprint 25 — Trading Integrity S2.3 & S2.4 (Code Release Accepted)
 
-> **Status:** `CI_VERIFIED` (branch PRs open; **HOLD** on merge/prod activation; `ENABLE_LIVE_TRADING=false`)
-> **Base `main`:** `7c899a2` (PR #35 `54fad09` + PR #36 `7c899a2` merged)
+> **Status:** `ACCEPTED (Code Release)` | **Production Activation:** `LOCKED` | **Live Trading:** `NO-GO`
+> **Merged `main`:** `edc8bc8d463a4d2a5007789517c2bf754d9d0e60` (Main CI `52250824829` + GHCR `52250824871` passed)
+> **PRs:** PR #37 (`3a505a6`, 10/10 CI) + PR #38 (`edc8bc8`, 10/10 CI)
 
-## Delivered in Sprint 25
-1. **S2.3 — Continuous Reconciliation & Emergency Stop** (`feat/sprint-25-s2-3-reconciliation` → PR #37)
-   - `ReconciliationCoordinator` (`apps/engine/src/services/reconciliation-coordinator.ts`):
-     - Reconciles non-terminal `order_intents` (`SUBMITTING`, `AMBIGUOUS`, `QUARANTINED`, `ACCEPTED`, `PARTIAL_FILL`, `CANCEL_REQUESTED`) against broker order book.
-     - Compares local open positions (`paper_positions` / `live_positions`) against broker positions (`MISSING_LOCAL_POSITION`, `MISSING_BROKER_POSITION`, `QUANTITY_MISMATCH`, `SIDE_MISMATCH`).
-     - Persists trading halt in `reconciliation_state` + `audit_logs` (`TRADING_HALTED_RECONCILIATION`) and blocks new `DurableExecutionCoordinator.submitOrder` calls via `TradingHaltedError`.
-     - Provides `acknowledgeAndClearHalt` and `emergencyStop` (cancels open broker orders, cancels open intents, disables active strategies, persists halt, writes `EMERGENCY_STOP_EXECUTED` audit log).
-2. **S2.4 — Atomic Financial Integrity & Market Data Freshness** (`feat/sprint-25-s2-4-financial-integrity` → PR #38)
-   - `FinancialIntegrityService` + guards (`apps/engine/src/services/financial-integrity.ts`):
-     - `Decimal` (`decimal.js`) exact arithmetic for weighted average entry price, realized P&L, notional, and cash ledger updates.
-     - `validateMarketDataTick` rejects stale, non-positive, `NaN`/`Infinity`, or crossed quotes.
-     - `validateExposureLimits` enforces `maxSingleOrderNotional`, `maxOpenPositions`, `maxTotalExposure`, and available cash.
-     - `recordPaperFillAtomically` updates `order_intents`, `paper_portfolios`, `paper_positions`, and `audit_logs` in one atomic Postgres transaction (verified full rollback on post-ledger failure injection).
+## Delivered & Accepted in Sprint 25
+1. **S2.3 — Continuous Reconciliation & Emergency Stop** (`PR #37` → `3a505a6`)
+   - `ReconciliationCoordinator` (`apps/engine/src/services/reconciliation-coordinator.ts`)
+   - `BackendWakeGate` JSON/schema health validation (`R25-01`) + `LONG`/`SHORT` normalization + failed-cancel `CANCEL_REQUESTED` handling + restart persistence (`R25-04`).
+2. **S2.4 — Atomic Financial Integrity & Market Data Freshness** (`PR #38` → `edc8bc8`)
+   - `FinancialIntegrityService` (`apps/engine/src/services/financial-integrity.ts`) with `decimal.js` arithmetic, atomic `order_intents` + `paper_portfolios` + `paper_positions` + `audit_logs` TX, rollback proof, market data freshness/crossed-quote guards, and partial-fill + stale-version replay rejection (`R25-05`).
+3. **Verification Baseline:** `208` unit/component + `31/31` Postgres integration (128 assertions, 0 skips) + `14/14` Authenticated Playwright E2E = **253 passing tests**, `7/7` typecheck, `5/5` lint, `5/5` build.
+
+## Residual Findings Carried to Sprint 26 (`R26-01` – `R26-08`)
+- **R26-01 (P0):** VPS engine is running `1d8d547`, not latest `main` (`edc8bc8`). Do not describe Sprint 25 as deployed.
+- **R26-02 (P0):** Render API (`ai-trader-api-jpl9.onrender.com`) suspension / Cloudflare challenge unresolved.
+- **R26-03 (P0):** Runtime verification of `USE_DURABLE_ORDER_INTENTS=false` needs explicit runtime proof.
+- **R26-04 (P0):** Migration preservation evidence must cover representative accounts, orders, positions, fills, portfolios, financial records, audit logs, and reconciliation state (beyond `user` rows).
+- **R26-05 (P0):** Emergency-stop persistence across actual OS process termination & restart (`Bun.spawnSync`) needed.
+- **R26-06 (P0):** Groww & Upstox broker contracts and fill ledger remain unverified at mocked HTTP boundary.
+- **R26-07 (P1):** Complete container manifest, platform digest, and config digest chain + deployment/rollback plan.
+- **R26-08 (P1):** Canonical documentation, sprint traceability, and runbook completeness.
