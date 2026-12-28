@@ -768,6 +768,68 @@ export const userDevices = pgTable('user_devices', {
 
 export type UserDeviceRow = typeof userDevices.$inferSelect;
 
+// ============================================
+// S2.1 Durable Order Intents & Submission Attempts
+// ============================================
+
+export const orderIntents = pgTable('order_intents', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: varchar('user_id', { length: 255 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
+  tradingAccountId: varchar('trading_account_id', { length: 64 }).notNull(),
+  executionMode: varchar('execution_mode', { length: 10 }).notNull(), // 'paper' | 'live'
+  broker: varchar('broker', { length: 20 }).notNull(), // 'paper' | 'groww' | 'upstox' | 'simulated'
+  strategyId: uuid('strategy_id').references(() => strategies.id, { onDelete: 'set null' }),
+  idempotencyKey: varchar('idempotency_key', { length: 128 }).notNull(),
+  requestFingerprint: varchar('request_fingerprint', { length: 64 }).notNull(),
+  clientOrderId: varchar('client_order_id', { length: 64 }).notNull(),
+  brokerOrderId: varchar('broker_order_id', { length: 128 }),
+  fencingEpoch: integer('fencing_epoch').notNull().default(1),
+  leaseOwner: varchar('lease_owner', { length: 64 }),
+  leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
+  optionSymbol: varchar('option_symbol', { length: 100 }).notNull(),
+  side: varchar('side', { length: 4 }).notNull(), // 'BUY' | 'SELL'
+  quantity: integer('quantity').notNull(),
+  filledQuantity: integer('filled_quantity').notNull().default(0),
+  orderType: varchar('order_type', { length: 16 }).notNull().default('LIMIT'),
+  limitPrice: decimal('limit_price', { precision: 12, scale: 4 }),
+  product: varchar('product', { length: 16 }).notNull().default('MIS'),
+  state: varchar('state', { length: 24 }).notNull().default('CREATED'),
+  stateVersion: integer('state_version').notNull().default(1),
+  lastError: text('last_error'),
+  correlationId: uuid('correlation_id').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  idempotencyIdx: uniqueIndex('order_intents_idempotency_idx').on(
+    table.userId,
+    table.tradingAccountId,
+    table.executionMode,
+    table.idempotencyKey,
+  ),
+  clientOrderIdIdx: uniqueIndex('order_intents_client_order_id_idx').on(table.clientOrderId),
+  brokerOrderIdx: index('order_intents_broker_order_idx').on(table.broker, table.brokerOrderId),
+  stateIdx: index('order_intents_state_idx').on(table.state),
+}));
+
+export type OrderIntentRow = typeof orderIntents.$inferSelect;
+
+export const orderSubmissionAttempts = pgTable('order_submission_attempts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  intentId: uuid('intent_id').notNull().references(() => orderIntents.id, { onDelete: 'cascade' }),
+  attemptNumber: integer('attempt_number').notNull(),
+  fencingEpoch: integer('fencing_epoch').notNull(),
+  workerId: varchar('worker_id', { length: 64 }).notNull(),
+  status: varchar('status', { length: 24 }).notNull().default('PENDING'), // 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'AMBIGUOUS'
+  brokerOrderId: varchar('broker_order_id', { length: 128 }),
+  errorMessage: text('error_message'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  completedAt: timestamp('completed_at', { withTimezone: true }),
+}, (table) => ({
+  intentAttemptIdx: uniqueIndex('order_attempts_intent_num_idx').on(table.intentId, table.attemptNumber),
+}));
+
+export type OrderSubmissionAttemptRow = typeof orderSubmissionAttempts.$inferSelect;
+
 // Import user table from Better Auth (it creates its own)
 import { user, session, account, verification, passkey } from './better-auth-schema';
 export { user, session, account, verification, passkey };
