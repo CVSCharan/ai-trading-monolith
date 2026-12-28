@@ -1,0 +1,94 @@
+# Proposed Oracle VPS Co-Location Topology (DO NOT DEPLOY WITHOUT APPROVAL)
+# Target Host: Oracle VPS (x86_64, 2 vCPU, 952 MiB RAM, 4 GiB Swap, 45 GB Disk)
+# Resource Budget: engine (320m) + api (384m) + caddy (96m) = 800m max ceiling
+
+services:
+  engine:
+    image: ${ENGINE_IMAGE:-ghcr.io/cvscharan/ai-trader-engine@sha256:REPLACE_WITH_PINNED_DIGEST}
+    container_name: ai-trader-engine
+    restart: unless-stopped
+    env_file:
+      - .env.engine
+    environment:
+      NODE_ENV: production
+      ENGINE_PORT: "3001"
+      ENABLE_LIVE_TRADING: "false"
+      USE_DURABLE_ORDER_INTENTS: "false"
+    ports:
+      - "127.0.0.1:3001:3001"
+    networks:
+      - ai_trader_private
+    mem_limit: 320m
+    cpus: "0.9"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  api:
+    image: ${API_IMAGE:-ghcr.io/cvscharan/ai-trader-api@sha256:REPLACE_WITH_PINNED_DIGEST}
+    container_name: ai-trader-api
+    restart: unless-stopped
+    env_file:
+      - .env.api
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      ENABLE_LIVE_TRADING: "false"
+      USE_DURABLE_ORDER_INTENTS: "false"
+    expose:
+      - "3000"
+    networks:
+      - ai_trader_private
+    mem_limit: 384m
+    cpus: "0.9"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: ai-trader-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - ai_trader_private
+    mem_limit: 96m
+    cpus: "0.2"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    depends_on:
+      api:
+        condition: service_healthy
+
+networks:
+  ai_trader_private:
+    driver: bridge
+
+volumes:
+  caddy_data:
+  caddy_config:

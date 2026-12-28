@@ -189,6 +189,25 @@ describe('S2.6 GrowwClient Mocked HTTP-Boundary Contracts (S26-B1)', () => {
 
     // 429 / rejection on getPositions
     await expect(client.getPositions()).rejects.toThrow('429');
+
+    // R27-03: Malformed JSON, partial fill order history, and cancel failure
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/v1/orders') && (!init?.method || init.method === 'GET')) {
+        return new Response(JSON.stringify([{ order_id: 'GRW-9001', status: 'PARTIAL', filled_quantity: 25 }]), {
+          status: 200,
+        });
+      }
+      if (url.includes('/v1/orders/') && init?.method === 'DELETE') {
+        return new Response('Order already filled', { status: 409, statusText: 'Conflict' });
+      }
+      return new Response('not-json', { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const history = (await client.getOrderHistory()) as Array<{ order_id: string; filled_quantity: number }>;
+    expect(history[0]?.filled_quantity).toBe(25);
+    await expect(client.cancelOrder('GRW-9001')).rejects.toThrow('409');
+    await expect(client.getFunds()).rejects.toThrow();
   });
 
   it('proves SimulatedBrokerAdapter (paper/shadow) never calls live HTTP fetch', async () => {

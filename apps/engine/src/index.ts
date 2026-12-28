@@ -25,7 +25,11 @@ import { BrokerOrderSyncService } from './services/broker-order-sync';
 import { TradingScheduler } from './services/scheduler';
 import { AlertEvaluatorService } from './services/alert-evaluator';
 import { LeaderLockService } from './services/leader-lock';
-import { EngineMetricsRegistry, evaluateEngineReadiness } from './services/observability';
+import {
+  EngineMetricsRegistry,
+  evaluateEngineReadiness,
+  isAuthorizedMetricsRequest,
+} from './services/observability';
 
 // Logger (human-readable in dev, JSON + secret redaction in production)
 const logger = pino({
@@ -120,7 +124,14 @@ const app = new Elysia()
     set.status = report.statusCode;
     return report;
   })
-  .get('/metrics', () => metricsRegistry.snapshot())
+  .get('/metrics', ({ request, set }) => {
+    const metricsToken = process.env['ENGINE_METRICS_TOKEN'];
+    if (metricsToken && !isAuthorizedMetricsRequest(request.headers.get('authorization'), metricsToken)) {
+      set.status = 401;
+      return { error: 'Unauthorized metrics access' };
+    }
+    return metricsRegistry.snapshot();
+  })
   .listen(config.port);
 
 logger.info({ port: config.port }, 'Engine HTTP server started');
@@ -153,6 +164,7 @@ async function startEngine() {
     throw new Error('Live trading requires startup reconciliation to be enabled');
   }
   if (config.reconcileOnStart) {
+    const reconStart = Date.now();
     const activeUsers = await db
       .selectDistinct({ userId: engineCommands.userId })
       .from(engineCommands);
@@ -164,11 +176,14 @@ async function startEngine() {
         await liveEngine.hydratePositionsFromDb(userId);
       }
     }
+    metricsRegistry.setReconciliationLagMs(Date.now() - reconStart);
     logger.info({ reconciledUsers: activeUsers.length }, 'Startup reconciliation complete');
   }
 
   // Forward live market ticks to WebSocket subscribers and evaluate price alerts
   marketData.onTick((tick) => {
+    const tickTime = tick.timestamp ? new Date(tick.timestamp).getTime() : Date.now();
+    metricsRegistry.setMarketDataAgeMs(Math.max(0, Date.now() - tickTime));
     wsManager.broadcast('ticks', tick);
     void alertEvaluator.evaluateTick(tick);
   });

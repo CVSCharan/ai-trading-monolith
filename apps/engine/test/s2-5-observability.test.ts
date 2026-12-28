@@ -3,6 +3,7 @@ import {
   AlertDeduplicator,
   EngineMetricsRegistry,
   evaluateEngineReadiness,
+  isAuthorizedMetricsRequest,
   type DispatchedAlert,
 } from '../src/services/observability';
 
@@ -77,5 +78,17 @@ describe('S2.5 Operational Observability (S26-A1)', () => {
     expect(sent.length).toBe(2);
     expect(sent[0]?.severity).toBe('WARN');
     expect(sent[1]?.severity).toBe('RECOVERY');
+  });
+
+  it('R27-02: enforces bearer token authorization on /metrics and exposes zero sensitive fields', () => {
+    expect(isAuthorizedMetricsRequest(null, 'secret-metrics-tok')).toBe(false);
+    expect(isAuthorizedMetricsRequest('Bearer wrong', 'secret-metrics-tok')).toBe(false);
+    expect(isAuthorizedMetricsRequest('Bearer secret-metrics-tok', 'secret-metrics-tok')).toBe(true);
+
+    const metrics = new EngineMetricsRegistry();
+    const json = JSON.stringify(metrics.snapshot());
+    expect(json).not.toContain('DATABASE_URL');
+    expect(json).not.toContain('GROWW_');
+    expect(json).not.toContain('UPSTOX_');
   });
 });
