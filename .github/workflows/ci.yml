@@ -156,18 +156,39 @@ jobs:
           bun-version: 1.3.13
       - name: Install dependencies
         run: bun install --frozen-lockfile
-      - name: Enforce S1.3 dependency baseline (no unapproved new advisories)
+      - name: Enforce S1.3 dependency baseline (fail on any new or reintroduced advisory ID)
         run: |
           bun -e '
-            const allowed = new Set(["cross-spawn", "drizzle-orm", "esbuild", "minimatch", "react-router", "uuid", "vite", "zod"]);
+            // Scoped by advisory id + package + owner + review expiry (1119441 uuid remediated in PR #33).
+            const baseline: Record<number, { pkg: string; owner: string; expires: string }> = {
+              1250823: { pkg: "cross-spawn", owner: "S1.3D", expires: "2027-02-01" },
+              1251546: { pkg: "cross-spawn", owner: "S1.3D", expires: "2027-02-01" },
+              1251581: { pkg: "cross-spawn", owner: "S1.3D", expires: "2027-02-01" },
+              1102341: { pkg: "esbuild",     owner: "S1.3F", expires: "2027-03-01" },
+              1244623: { pkg: "minimatch",   owner: "S1.3D", expires: "2027-02-01" },
+              1251034: { pkg: "minimatch",   owner: "S1.3D", expires: "2027-02-01" },
+              1124268: { pkg: "react-router", owner: "S1.3C", expires: "2027-02-01" },
+              1124272: { pkg: "react-router", owner: "S1.3C", expires: "2027-02-01" },
+              1251023: { pkg: "react-router", owner: "S1.3C", expires: "2027-02-01" },
+              1251043: { pkg: "react-router", owner: "S1.3C", expires: "2027-02-01" },
+              1243066: { pkg: "zod",          owner: "S1.3B", expires: "2027-02-01" },
+            };
             const proc = Bun.spawnSync(["bun", "audit", "--json"]);
             const raw = proc.stdout.toString().trim();
             if (!raw || raw === "{}") process.exit(0);
             const data = JSON.parse(raw);
-            const unexpected = Object.keys(data).filter((pkg) => !allowed.has(pkg));
+            const unexpected = [];
+            for (const [pkg, list] of Object.entries(data)) {
+              for (const adv of (list as Array<{ id: number; title: string }>)) {
+                const entry = baseline[adv.id];
+                if (!entry || entry.pkg !== pkg) {
+                  unexpected.push(`${pkg}#${adv.id}:${adv.title}`);
+                }
+              }
+            }
             console.log("Audited packages:", Object.keys(data));
             if (unexpected.length > 0) {
-              console.error("New unapproved vulnerable packages:", unexpected);
+              console.error("New or reintroduced unapproved advisories:", unexpected);
               process.exit(1);
             }
           '

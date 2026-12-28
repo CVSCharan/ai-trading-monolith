@@ -7,5 +7,5 @@
 | [audits/](./audits/) | Final audit verdict, gaps register, and UI/UX review |
 | [deployment/](./deployment/) | Production checklist, Vercel hybrid topology, Static-IP VPS runbook, and multi-app architecture |
 | [guides/](./guides/) | Algo trading guide (backtest to live bot) |
-| [progress/](./progress/) | Kanban [board.md](./progress/board.md), [sprints/](./progress/sprints/) (up to Sprint 22), and daily logs |
+| [progress/](./progress/) | Kanban [board.md](./progress/board.md), [sprints/](./progress/sprints/) (up to Sprint 23), and daily logs |
 | [references/](./references/) | Reference skills and domain notes |

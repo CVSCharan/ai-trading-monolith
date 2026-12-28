@@ -25,6 +25,9 @@
 ---
 
 ## Next Gates (Pending Approval)
-1. **Merge PR #32 → `main`**, then rebase/retarget and merge **PR #31**.
-2. **Phase S1.3:** Controlled major migrations for `zod` (`3→4`), `react-router-dom` (`6→7`), and `eslint` / `node-cron` chains.
-3. **Phase S2 Implementation:** Only after S2 architecture review & approval (`ENABLE_LIVE_TRADING=false` remains enforced).
+1. **Merge PR #32 → `main` (`54b2aa2`)** ✅ & **Merge PR #31 → `main` (`5604f8d`)** ✅.
+2. **Release Evidence Qualifications:**
+   - Local seeded Postgres + Vite Playwright runs are classified as `INTEGRATION_VERIFIED` / `LOCAL_FULL_STACK_VERIFIED` (not hosted `STAGING_VERIFIED`, because no separate Render staging backend exists and Vercel PR previews target the production API).
+   - `Publish Engine Image` (`51790011067`) confirms GHCR image build/push only; the running Oracle VPS `ai-trader-engine` container digest (`sha256:b57de0e4...`, created `2026-12-21`) must be explicitly pulled/recreated when deploying engine updates.
+   - `POST /api/csp-report` returning HTTP `204` confirms endpoint reachability; log persistence in Render logs must be confirmed during S1.4 observation before CSP enforcement.
+3. **Sprint 23:** S1.3 residual dependency remediation, S1.4 CSP telemetry, and S2.0 architecture freeze (`ENABLE_LIVE_TRADING=false` remains enforced).
