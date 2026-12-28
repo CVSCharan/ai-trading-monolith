@@ -28,7 +28,7 @@ describe('S2.6 UpstoxClient Mocked HTTP-Boundary Contracts (S26-B1)', () => {
       return new Response('{}');
     }) as unknown as typeof fetch;
 
-    const readOnly = new UpstoxClient({ analyticsToken: 'analytics-only-jwt', baseUrl: 'https://mock.upstox.local' });
+    const readOnly = new UpstoxClient({ analyticsToken: 'analytics-only-jwt', accessToken: '', baseUrl: 'https://mock.upstox.local' });
     await expect(
       readOnly.placeOrder({
         symbol: 'NSE_FO|12345',

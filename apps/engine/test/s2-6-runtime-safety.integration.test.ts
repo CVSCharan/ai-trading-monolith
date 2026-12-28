@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { eq } from 'drizzle-orm';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
 import { canExecuteDurableLive } from '../src/services/order-intent-service';
+
+const ENGINE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const INTEGRATION_DB_URL = process.env['INTEGRATION_DATABASE_URL'];
 if (process.env['REQUIRE_INTEGRATION_DB'] === 'true' && !INTEGRATION_DB_URL) {
@@ -19,7 +23,7 @@ describe('S2.6 Runtime Safety Flags & Fail-Closed Config (R26-03)', () => {
       }));
     `;
     const res = Bun.spawnSync(['bun', '-e', script], {
-      cwd: process.cwd(),
+      cwd: ENGINE_DIR,
       env: {
         PATH: process.env['PATH'] ?? '',
         DATABASE_URL: 'postgres://localhost:5432/dummy',
@@ -41,7 +45,7 @@ describe('S2.6 Runtime Safety Flags & Fail-Closed Config (R26-03)', () => {
 
   it('fails closed when required secrets/DATABASE_URL are missing', () => {
     const res = Bun.spawnSync(['bun', '-e', "import './src/config';"], {
-      cwd: process.cwd(),
+      cwd: ENGINE_DIR,
       env: { PATH: process.env['PATH'] ?? '' },
     });
     expect(res.exitCode).not.toBe(0);
@@ -92,7 +96,7 @@ describe.skipIf(!INTEGRATION_DB_URL)('S2.6 OS Process Restart Emergency-Stop Pro
       process.exit(0);
     `;
     const p1 = Bun.spawnSync(['bun', '-e', proc1Script], {
-      cwd: process.cwd(),
+      cwd: ENGINE_DIR,
       env: { ...process.env, DATABASE_URL: INTEGRATION_DB_URL! },
     });
     expect(p1.exitCode).toBe(0);
@@ -134,7 +138,7 @@ describe.skipIf(!INTEGRATION_DB_URL)('S2.6 OS Process Restart Emergency-Stop Pro
       await pgClient.end();
     `;
     const p2 = Bun.spawnSync(['bun', '-e', proc2Script], {
-      cwd: process.cwd(),
+      cwd: ENGINE_DIR,
       env: { ...process.env, DATABASE_URL: INTEGRATION_DB_URL! },
     });
     expect(p2.exitCode).toBe(0);
