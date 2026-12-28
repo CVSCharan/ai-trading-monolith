@@ -25,6 +25,7 @@ import { BrokerOrderSyncService } from './services/broker-order-sync';
 import { TradingScheduler } from './services/scheduler';
 import { AlertEvaluatorService } from './services/alert-evaluator';
 import { LeaderLockService } from './services/leader-lock';
+import { EngineMetricsRegistry, evaluateEngineReadiness } from './services/observability';
 
 // Logger (human-readable in dev, JSON + secret redaction in production)
 const logger = pino({
@@ -94,6 +95,7 @@ const leaderLock = new LeaderLockService(logger);
 // Main engine loop state
 let isShuttingDown = false;
 let engineReady = false;
+const metricsRegistry = new EngineMetricsRegistry();
 
 // Elysia app for health checks and metrics
 const app = new Elysia()
@@ -101,11 +103,24 @@ const app = new Elysia()
   .use(jwt({ secret: config.jwtSecret }))
   .get('/health', () => ({ status: 'ok', timestamp: new Date().toISOString() }))
   .get('/ready', ({ set }) => {
-    const isReady = engineReady && leaderLock.isLeader();
-    set.status = isReady ? 200 : 503;
-    return { ready: isReady, leader: leaderLock.isLeader(), hostId: config.hostId };
+    const report = evaluateEngineReadiness({
+      liveness: !isShuttingDown,
+      engineStarted: engineReady,
+      dbConnected: true,
+      leaderLeaseHeld: leaderLock.isLeader(),
+      fencingEpoch: 1,
+      brokerAuthOk: process.env['ENABLE_LIVE_TRADING'] !== 'true',
+      reconciliationHealthy: engineReady,
+      marketDataAgeMs: null,
+      tradingHalted: false,
+      enableLiveTrading: process.env['ENABLE_LIVE_TRADING'] === 'true',
+      useDurableOrderIntents: config.features.useDurableOrderIntents,
+      hostId: config.hostId,
+    });
+    set.status = report.statusCode;
+    return report;
   })
-  .get('/metrics', () => ({ /* basic metrics */ }))
+  .get('/metrics', () => metricsRegistry.snapshot())
   .listen(config.port);
 
 logger.info({ port: config.port }, 'Engine HTTP server started');
