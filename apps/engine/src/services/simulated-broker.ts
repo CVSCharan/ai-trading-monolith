@@ -21,6 +21,13 @@ export interface SimulatedOrderRecord {
   visibleAfterPoll: number;
 }
 
+export interface SimulatedBrokerPosition {
+  optionSymbol: string;
+  side: 'BUY' | 'SELL';
+  quantity: number;
+  avgPrice: number;
+}
+
 export class SimulatedTimeoutError extends Error {
   constructor(message: string) {
     super(message);
@@ -39,10 +46,15 @@ export class SimulatedBrokerAdapter {
   private clientOrderIndex = new Map<string, string>();
   private orderSeq = 0;
   private pollCount = 0;
+  private injectedPositions: SimulatedBrokerPosition[] | null = null;
   public submissionCount = 0;
 
   setFaultMode(mode: SimulatorFaultMode): void {
     this.faultMode = mode;
+  }
+
+  setSimulatedPositions(positions: SimulatedBrokerPosition[] | null): void {
+    this.injectedPositions = positions;
   }
 
   reset(): void {
@@ -50,6 +62,7 @@ export class SimulatedBrokerAdapter {
     this.clientOrderIndex.clear();
     this.orderSeq = 0;
     this.pollCount = 0;
+    this.injectedPositions = null;
     this.submissionCount = 0;
     this.faultMode = 'NORMAL';
   }
@@ -111,5 +124,31 @@ export class SimulatedBrokerAdapter {
   getOrderByClientId(clientOrderId: string): SimulatedOrderRecord | undefined {
     const id = this.clientOrderIndex.get(clientOrderId);
     return id ? this.orders.get(id) : undefined;
+  }
+
+  async getPositions(): Promise<SimulatedBrokerPosition[]> {
+    if (this.injectedPositions !== null) {
+      return this.injectedPositions;
+    }
+    const netBySymbol = new Map<string, { netQty: number; totalCost: number }>();
+    for (const ord of this.orders.values()) {
+      if (ord.filledQuantity <= 0) continue;
+      const cur = netBySymbol.get(ord.symbol) ?? { netQty: 0, totalCost: 0 };
+      const signed = ord.side === 'BUY' ? ord.filledQuantity : -ord.filledQuantity;
+      cur.netQty += signed;
+      cur.totalCost += ord.filledQuantity * ord.avgPrice;
+      netBySymbol.set(ord.symbol, cur);
+    }
+    const out: SimulatedBrokerPosition[] = [];
+    for (const [optionSymbol, agg] of netBySymbol.entries()) {
+      if (agg.netQty === 0) continue;
+      out.push({
+        optionSymbol,
+        side: agg.netQty > 0 ? 'BUY' : 'SELL',
+        quantity: Math.abs(agg.netQty),
+        avgPrice: agg.totalCost / Math.abs(agg.netQty),
+      });
+    }
+    return out;
   }
 }
