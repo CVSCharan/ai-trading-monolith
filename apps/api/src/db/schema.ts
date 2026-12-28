@@ -20,6 +20,7 @@ import {
   primaryKey,
   pgEnum,
   time,
+  check,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
@@ -809,6 +810,14 @@ export const orderIntents = pgTable('order_intents', {
   clientOrderIdIdx: uniqueIndex('order_intents_client_order_id_idx').on(table.clientOrderId),
   brokerOrderIdx: index('order_intents_broker_order_idx').on(table.broker, table.brokerOrderId),
   stateIdx: index('order_intents_state_idx').on(table.state),
+  qtyPositiveCheck: check('order_intents_qty_positive_chk', sql`${table.quantity} > 0`),
+  filledBoundsCheck: check(
+    'order_intents_filled_bounds_chk',
+    sql`${table.filledQuantity} >= 0 AND ${table.filledQuantity} <= ${table.quantity}`,
+  ),
+  modeCheck: check('order_intents_mode_chk', sql`${table.executionMode} IN ('paper', 'live')`),
+  sideCheck: check('order_intents_side_chk', sql`${table.side} IN ('BUY', 'SELL')`),
+  epochCheck: check('order_intents_epoch_chk', sql`${table.fencingEpoch} >= 1`),
 }));
 
 export type OrderIntentRow = typeof orderIntents.$inferSelect;
@@ -829,6 +838,16 @@ export const orderSubmissionAttempts = pgTable('order_submission_attempts', {
 }));
 
 export type OrderSubmissionAttemptRow = typeof orderSubmissionAttempts.$inferSelect;
+
+export const leaderLeases = pgTable('leader_leases', {
+  lockKey: varchar('lock_key', { length: 64 }).primaryKey(),
+  fencingEpoch: integer('fencing_epoch').notNull().default(1),
+  leaderHostId: varchar('leader_host_id', { length: 100 }).notNull(),
+  leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }).notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export type LeaderLeaseRow = typeof leaderLeases.$inferSelect;
 
 // Import user table from Better Auth (it creates its own)
 import { user, session, account, verification, passkey } from './better-auth-schema';
