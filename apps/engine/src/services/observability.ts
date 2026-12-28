@@ -106,6 +106,8 @@ export class EngineMetricsRegistry {
   private duplicateEvents = 0;
   private staleFencingRejections = 0;
   private marketDataAgeMs = 0;
+  private lastTickAtMs: number | null = null;
+  private lastReconciliationAtMs: number | null = null;
   private emergencyStopEvents = 0;
   private dbTransactionFailures = 0;
   private schedulerHealthy = 1;
@@ -149,18 +151,34 @@ export class EngineMetricsRegistry {
     this.dbTransactionFailures++;
   }
 
-  setReconciliationLagMs(lagMs: number): void {
+  setReconciliationLagMs(lagMs: number, completedAtMs = Date.now()): void {
     this.reconciliationLagMs = Math.max(0, lagMs);
+    this.lastReconciliationAtMs = completedAtMs;
   }
   setMarketDataAgeMs(ageMs: number): void {
     this.marketDataAgeMs = Math.max(0, ageMs);
+  }
+  recordMarketTickTimestamp(tickTimestampMs: number): void {
+    if (Number.isFinite(tickTimestampMs) && tickTimestampMs > 0) {
+      this.lastTickAtMs = tickTimestampMs;
+    }
   }
   setWorkerHealth(schedulerHealthy: boolean, workerHealthy: boolean): void {
     this.schedulerHealthy = schedulerHealthy ? 1 : 0;
     this.workerHealthy = workerHealthy ? 1 : 0;
   }
 
-  snapshot() {
+  private computeMarketDataAgeMs(nowMs: number): number {
+    if (this.lastTickAtMs !== null) {
+      return Math.max(0, nowMs - this.lastTickAtMs);
+    }
+    return this.marketDataAgeMs;
+  }
+
+  snapshot(nowMs = Date.now()) {
+    const dynamicMarketDataAgeMs = this.computeMarketDataAgeMs(nowMs);
+    const timeSinceLastReconciliationMs =
+      this.lastReconciliationAtMs !== null ? Math.max(0, nowMs - this.lastReconciliationAtMs) : null;
     return {
       orderIntentTransitions: Object.fromEntries(this.intentTransitions.entries()),
       submissionLatency: {
@@ -180,14 +198,16 @@ export class EngineMetricsRegistry {
       },
       gauges: {
         reconciliationLagMs: this.reconciliationLagMs,
-        marketDataAgeMs: this.marketDataAgeMs,
+        timeSinceLastReconciliationMs,
+        marketDataAgeMs: dynamicMarketDataAgeMs,
         schedulerHealthy: this.schedulerHealthy,
         workerHealthy: this.workerHealthy,
       },
     };
   }
 
-  toPrometheusText(): string {
+  toPrometheusText(nowMs = Date.now()): string {
+    const dynamicMarketDataAgeMs = this.computeMarketDataAgeMs(nowMs);
     const lines: string[] = [
       `ai_trader_broker_timeouts_total ${this.brokerTimeouts}`,
       `ai_trader_broker_errors_total ${this.brokerErrors}`,
@@ -198,7 +218,7 @@ export class EngineMetricsRegistry {
       `ai_trader_emergency_stop_events_total ${this.emergencyStopEvents}`,
       `ai_trader_db_tx_failures_total ${this.dbTransactionFailures}`,
       `ai_trader_reconciliation_lag_ms ${this.reconciliationLagMs}`,
-      `ai_trader_market_data_age_ms ${this.marketDataAgeMs}`,
+      `ai_trader_market_data_age_ms ${dynamicMarketDataAgeMs}`,
       `ai_trader_scheduler_healthy ${this.schedulerHealthy}`,
       `ai_trader_worker_healthy ${this.workerHealthy}`,
     ];
@@ -230,6 +250,30 @@ export function isAuthorizedMetricsRequest(
   return provided.length > 0 && provided === expectedToken.trim();
 }
 
+export function evaluateMetricsAccess(
+  authHeader: string | null | undefined,
+  expectedToken: string | undefined,
+  nodeEnv: string | undefined,
+): { authorized: boolean; status: 200 | 401 | 503; error?: string } {
+  if (!expectedToken || expectedToken.trim().length === 0) {
+    if (nodeEnv === 'production') {
+      return { authorized: false, status: 503, error: 'Metrics endpoint disabled: ENGINE_METRICS_TOKEN not set' };
+    }
+    return { authorized: true, status: 200 };
+  }
+  if (!isAuthorizedMetricsRequest(authHeader, expectedToken)) {
+    return { authorized: false, status: 401, error: 'Unauthorized metrics access' };
+  }
+  return { authorized: true, status: 200 };
+}
+
+export function sanitizeAlertMessage(message: string): string {
+  return message
+    .replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, 'Bearer [REDACTED]')
+    .replace(/postgres(?:ql)?:\/\/[^\s'"]+/gi, 'postgresql://[REDACTED]')
+    .replace(/\b(GROWW_TOTP_TOKEN|GROWW_TOTP_SECRET|UPSTOX_ACCESS_TOKEN|UPSTOX_ANALYTICS_TOKEN|JWT_SECRET|ENCRYPTION_MASTER_KEY|BETTER_AUTH_SECRET)=([^\s'"]+)/gi, '$1=[REDACTED]');
+}
+
 /**
  * Rate-limited & deduplicated alert dispatcher with recovery notifications.
  */
@@ -249,7 +293,7 @@ export class AlertDeduplicator {
     }
     this.lastSent.set(type, now);
     this.activeAlerts.add(type);
-    await this.sink({ type, severity, message, timestamp: new Date(now).toISOString() });
+    await this.sink({ type, severity, message: sanitizeAlertMessage(message), timestamp: new Date(now).toISOString() });
     return true;
   }
 
@@ -259,7 +303,7 @@ export class AlertDeduplicator {
     }
     this.activeAlerts.delete(type);
     this.lastSent.delete(type);
-    await this.sink({ type, severity: 'RECOVERY', message, timestamp: new Date(now).toISOString() });
+    await this.sink({ type, severity: 'RECOVERY', message: sanitizeAlertMessage(message), timestamp: new Date(now).toISOString() });
     return true;
   }
 }

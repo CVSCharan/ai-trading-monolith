@@ -28,7 +28,7 @@ import { LeaderLockService } from './services/leader-lock';
 import {
   EngineMetricsRegistry,
   evaluateEngineReadiness,
-  isAuthorizedMetricsRequest,
+  evaluateMetricsAccess,
 } from './services/observability';
 
 // Logger (human-readable in dev, JSON + secret redaction in production)
@@ -125,10 +125,14 @@ const app = new Elysia()
     return report;
   })
   .get('/metrics', ({ request, set }) => {
-    const metricsToken = process.env['ENGINE_METRICS_TOKEN'];
-    if (metricsToken && !isAuthorizedMetricsRequest(request.headers.get('authorization'), metricsToken)) {
-      set.status = 401;
-      return { error: 'Unauthorized metrics access' };
+    const access = evaluateMetricsAccess(
+      request.headers.get('authorization'),
+      process.env['ENGINE_METRICS_TOKEN'],
+      process.env['NODE_ENV'],
+    );
+    if (!access.authorized) {
+      set.status = access.status;
+      return { error: access.error };
     }
     return metricsRegistry.snapshot();
   })
@@ -183,7 +187,7 @@ async function startEngine() {
   // Forward live market ticks to WebSocket subscribers and evaluate price alerts
   marketData.onTick((tick) => {
     const tickTime = tick.timestamp ? new Date(tick.timestamp).getTime() : Date.now();
-    metricsRegistry.setMarketDataAgeMs(Math.max(0, Date.now() - tickTime));
+    metricsRegistry.recordMarketTickTimestamp(tickTime);
     wsManager.broadcast('ticks', tick);
     void alertEvaluator.evaluateTick(tick);
   });
