@@ -73,7 +73,7 @@ jobs:
         run: |
           bunx drizzle-kit push --force
           bun test test/webhook-durability.integration.test.ts test/cors-http.test.ts test/rbac-and-csp.integration.test.ts
-          cd ../engine && bun test test/order-intents.integration.test.ts
+          cd ../engine && bun test test/order-intents.integration.test.ts test/s2-fault-injection.integration.test.ts
 
   playwright-e2e:
     name: Authenticated Playwright E2E
@@ -180,11 +180,14 @@ jobs:
             if (!raw || raw === "{}") process.exit(0);
             const data = JSON.parse(raw);
             const unexpected = [];
+            const now = new Date();
             for (const [pkg, list] of Object.entries(data)) {
               for (const adv of (list as Array<{ id: number; title: string }>)) {
                 const entry = baseline[adv.id];
                 if (!entry || entry.pkg !== pkg) {
                   unexpected.push(`${pkg}#${adv.id}:${adv.title}`);
+                } else if (new Date(entry.expires) < now) {
+                  unexpected.push(`${pkg}#${adv.id}:EXPIRED(${entry.expires})`);
                 }
               }
             }
