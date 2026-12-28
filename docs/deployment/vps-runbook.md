@@ -150,8 +150,14 @@ Terminating a cloud VM does **not** automatically remove all associated infrastr
 5. **Rollback:** If `/ready` fails or errors appear, `docker stop -t 15 ai-trader-engine` and restart the recorded prior `ImageID` / `RepoDigest` (`ai-trader-engine:rollback-b57de0e4` retained on VPS).
 
 ## Option B Co-Location Preflight & Firewall Backup (`main` `80d6f8a`)
-- **Pinned Candidate Digests (`linux/amd64`):**
-  - Engine: `ghcr.io/cvscharan/ai-trader-engine@sha256:7e4254469de38ba57e3592d20c5f257d64f77e1637f108a9154f6ddd8dd5dc34` (manifest `sha256:ffdc2429...`)
-  - API: `ghcr.io/cvscharan/ai-trader-api@sha256:1283706e334a84740971f673e1ae7fa47d95a5cc8b4335364dd75118c660636a` (manifest `sha256:c1544f89...`)
-- **Firewall Backup & Persistence:** Before modifying `iptables`, back up `/etc/iptables/rules.v4` (`sudo cp /etc/iptables/rules.v4 /etc/iptables/rules.v4.bak`), verify SSH (`22/tcp`) stays allowed, and persist `80/tcp` + `443/tcp` cleanly in both OCI VCN Security List and `/etc/iptables/rules.v4` (note UFW already has `22/80/443` active, while `rules.v4` has an earlier `REJECT` rule).
-- **Mandatory Flags:** `ENABLE_LIVE_TRADING=false` and `USE_DURABLE_ORDER_INTENTS=false` in both `.env.api` and `.env.engine`. Never start a second active trading engine.
+- **Pinned Candidate Digests (`linux/amd64`, verified pulled on VPS, disk `9.5G`/`45G` 22%):**
+  - Engine: Registry index `ghcr.io/cvscharan/ai-trader-engine@sha256:7e4254469de38ba57e3592d20c5f257d64f77e1637f108a9154f6ddd8dd5dc34` (Platform manifest `sha256:ffdc2429ac89938efe25f0b846465382b74b8bc4f99471369f35f6bb03176001`)
+  - API: Registry index `ghcr.io/cvscharan/ai-trader-api@sha256:1283706e334a84740971f673e1ae7fa47d95a5cc8b4335364dd75118c660636a` (Platform manifest `sha256:c1544f895504a9c3e82d8d3d27f79597a5a51cba83bbc1e8b8db91c89c2cf2b6`)
+- **Firewall Backup & Safe Remediation (Do NOT run `netfilter-persistent reload` on live Docker host):**
+  - `ufw` already allows `22/80/443` (IPv4 & IPv6), and `/etc/iptables/rules.v6` defaults to `INPUT ACCEPT` (filtered by UFW). However, `/etc/iptables/rules.v4` has `-A INPUT -j REJECT --reject-with icmp-host-prohibited` immediately after `22/tcp`, blocking UFW chains.
+  - Running `netfilter-persistent reload` would flush runtime `ufw-*` and `DOCKER*` chains. Instead:
+    1. Back up active & persistent rules: `sudo iptables-save > /tmp/iptables.active.bak` and `sudo cp /etc/iptables/rules.v4 /etc/iptables/rules.v4.bak`.
+    2. Start a timed rollback guard in an independent SSH session before applying changes.
+    3. Insert `80/tcp` and `443/tcp` `ACCEPT` rules before the `REJECT` rule in active `INPUT` (matching the `REJECT` rule spec dynamically) and add the same two lines before `REJECT` in `/etc/iptables/rules.v4` for reboot persistence.
+    4. Verify `docker ps`, `curl -sf http://127.0.0.1:3001/ready`, and external `80/443`, then cancel the timed rollback.
+- **Single-Writer & Mandatory Flags:** Stop standalone `ai-trader-engine` (`1d8d547`) gracefully (`docker stop -t 15 ai-trader-engine`) so `LeaderLockService` releases its advisory lock before starting Compose `engine`. Enforce `ENABLE_LIVE_TRADING=false` and `USE_DURABLE_ORDER_INTENTS=false` in both `.env.api` and `.env.engine`.
