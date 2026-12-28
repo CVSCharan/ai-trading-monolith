@@ -147,4 +147,11 @@ Terminating a cloud VM does **not** automatically remove all associated infrastr
 4. **Post-Restart Verification:**
    - Check `curl -sf http://127.0.0.1:3001/ready` returns `{"ready":true,"leader":true,"hostId":"engine-1"}`.
    - Confirm startup reconciliation (`ReconciliationService`), scheduler registration (`TradingScheduler started`), and `ENABLE_LIVE_TRADING=false` in logs.
-5. **Rollback:** If `/ready` fails or errors appear, `docker stop -t 15 ai-trader-engine` and restart the recorded prior `ImageID` / `RepoDigest`.
+5. **Rollback:** If `/ready` fails or errors appear, `docker stop -t 15 ai-trader-engine` and restart the recorded prior `ImageID` / `RepoDigest` (`ai-trader-engine:rollback-b57de0e4` retained on VPS).
+
+## Option B Co-Location Preflight & Firewall Backup (`main` `80d6f8a`)
+- **Pinned Candidate Digests (`linux/amd64`):**
+  - Engine: `ghcr.io/cvscharan/ai-trader-engine@sha256:7e4254469de38ba57e3592d20c5f257d64f77e1637f108a9154f6ddd8dd5dc34` (manifest `sha256:ffdc2429...`)
+  - API: `ghcr.io/cvscharan/ai-trader-api@sha256:1283706e334a84740971f673e1ae7fa47d95a5cc8b4335364dd75118c660636a` (manifest `sha256:c1544f89...`)
+- **Firewall Backup & Persistence:** Before modifying `iptables`, back up `/etc/iptables/rules.v4` (`sudo cp /etc/iptables/rules.v4 /etc/iptables/rules.v4.bak`), verify SSH (`22/tcp`) stays allowed, and persist `80/tcp` + `443/tcp` cleanly in both OCI VCN Security List and `/etc/iptables/rules.v4` (note UFW already has `22/80/443` active, while `rules.v4` has an earlier `REJECT` rule).
+- **Mandatory Flags:** `ENABLE_LIVE_TRADING=false` and `USE_DURABLE_ORDER_INTENTS=false` in both `.env.api` and `.env.engine`. Never start a second active trading engine.
