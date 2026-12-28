@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { eq } from 'drizzle-orm';
-import { OrderIntentService } from '../src/services/order-intent-service';
+import { OrderIntentService, StaleFencingOrVersionError } from '../src/services/order-intent-service';
 import {
   ExposureLimitExceededError,
   FinancialIntegrityService,
@@ -233,5 +233,86 @@ describe.skipIf(!INTEGRATION_DB_URL)('S2.4 Atomic Fill Ledger Postgres Integrati
     expect(positions.length).toBe(1);
     expect(positions[0]?.quantity).toBe(75);
     expect(positions[0]?.avgEntryPrice).toBe('100.0000');
+  });
+
+  it('R25-05: handles partial fills with Decimal avg price and rejects duplicate fill replay', async () => {
+    const { intent } = await intentService.createOrGetIntent({
+      userId,
+      tradingAccountId: 'acct-fin-2',
+      executionMode: 'paper',
+      broker: 'simulated',
+      idempotencyKey: `s24-partial-${Date.now()}`,
+      optionSymbol: 'BANKNIFTY24JAN48000CE',
+      side: 'BUY',
+      quantity: 30,
+      limitPrice: '200.0000',
+      fencingEpoch: 1,
+    });
+
+    const accepted = await intentService.updateIntentWithFencing({
+      intentId: intent.id,
+      expectedStateVersion: intent.stateVersion,
+      fencingEpoch: 1,
+      nextState: 'ACCEPTED',
+      brokerOrderId: 'SIM-FIN-PARTIAL',
+    });
+
+    // Partial fill 1: 10 @ 200.10
+    const p1 = await integrity.recordPaperFillAtomically({
+      userId,
+      intentId: accepted.id,
+      expectedStateVersion: accepted.stateVersion,
+      fencingEpoch: 1,
+      optionSymbol: 'BANKNIFTY24JAN48000CE',
+      side: 'BUY',
+      fillQuantity: 10,
+      fillPrice: '200.1000',
+      charges: '10.00',
+    });
+    expect(p1.intent.state).toBe('PARTIAL_FILL');
+    expect(p1.intent.filledQuantity).toBe(10);
+
+    // Duplicate replay with stale expectedStateVersion must be rejected without double-debiting
+    await expect(
+      integrity.recordPaperFillAtomically({
+        userId,
+        intentId: accepted.id,
+        expectedStateVersion: accepted.stateVersion,
+        fencingEpoch: 1,
+        optionSymbol: 'BANKNIFTY24JAN48000CE',
+        side: 'BUY',
+        fillQuantity: 10,
+        fillPrice: '200.1000',
+        charges: '10.00',
+      }),
+    ).rejects.toBeInstanceOf(StaleFencingOrVersionError);
+
+    // Partial fill 2: remaining 20 @ 200.40 -> weighted avg = (10*200.10 + 20*200.40)/30 = 200.3000
+    const p2 = await integrity.recordPaperFillAtomically({
+      userId,
+      intentId: p1.intent.id,
+      expectedStateVersion: p1.intent.stateVersion,
+      fencingEpoch: 1,
+      optionSymbol: 'BANKNIFTY24JAN48000CE',
+      side: 'BUY',
+      fillQuantity: 20,
+      fillPrice: '200.4000',
+      charges: '10.00',
+    });
+    expect(p2.intent.state).toBe('FILLED');
+    expect(p2.intent.filledQuantity).toBe(30);
+
+    const [portfolio] = await db
+      .select()
+      .from(paperPortfolios)
+      .where(eq(paperPortfolios.userId, userId))
+      .limit(1);
+    const positions = await db
+      .select()
+      .from(paperPositions)
+      .where(eq(paperPositions.portfolioId, portfolio!.id));
+    const bnPos = positions.find((p) => p.optionSymbol === 'BANKNIFTY24JAN48000CE');
+    expect(bnPos?.quantity).toBe(30);
+    expect(bnPos?.avgEntryPrice).toBe('200.3000');
   });
 });
