@@ -216,6 +216,20 @@ export interface DispatchedAlert {
   timestamp: string;
 }
 
+export function isAuthorizedMetricsRequest(
+  authHeader: string | null | undefined,
+  expectedToken: string | undefined,
+): boolean {
+  if (!expectedToken || expectedToken.trim().length === 0) {
+    return false;
+  }
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return false;
+  }
+  const provided = authHeader.slice('Bearer '.length).trim();
+  return provided.length > 0 && provided === expectedToken.trim();
+}
+
 /**
  * Rate-limited & deduplicated alert dispatcher with recovery notifications.
  */

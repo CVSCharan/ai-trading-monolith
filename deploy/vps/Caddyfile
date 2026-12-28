@@ -1,0 +1,14 @@
+# Proposed Caddy TLS Reverse Proxy for Option B (Oracle VPS Co-Location)
+# Only routes public HTTPS/WSS to the API container; engine & /metrics stay private on 127.0.0.1:3001.
+
+ai-trader-api.charan-cvs.dev {
+	encode gzip
+
+	@blocked_internal path /metrics /ready
+	respond @blocked_internal 403
+
+	reverse_proxy api:3000 {
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}

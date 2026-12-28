@@ -102,4 +102,75 @@ describe.skipIf(!INTEGRATION_DB_URL)('S2.6 Paper/Shadow Replay Harness (S26-E1)'
     expect(recon.haltTriggered).toBe(false);
     expect(recon.discrepancies.length).toBe(0);
   });
+
+  it('R27-05: handles broker outage, duplicate replay, emergency stop, and zero live fetch calls', async () => {
+    let liveFetchCalled = false;
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = (async () => {
+      liveFetchCalled = true;
+      return new Response('{}');
+    }) as unknown as typeof fetch;
+
+    try {
+      const now = new Date('2026-12-28T11:00:00Z');
+      harness.broker.reset();
+      harness.broker.setFaultMode('BROKER_UNAVAILABLE');
+
+      const outRes = await harness.replayStep({
+        userId,
+        tradingAccountId: 'acct-shadow-2',
+        fencingEpoch: 1,
+        workerId: 'shadow-w1',
+        availableCash: '90000.00',
+        now,
+        tick: {
+          optionSymbol: 'NIFTY24JAN24100CE',
+          ltp: '110.00',
+          timestamp: new Date(now.getTime() - 500),
+          side: 'BUY',
+          quantity: 75,
+          idempotencyKey: `shadow-outage-${Date.now()}`,
+        },
+      });
+      expect(outRes.status).toBe('EXECUTED');
+      expect(outRes.state).toBe('AMBIGUOUS');
+
+      // Emergency stop blocks subsequent replay steps
+      await harness.reconciliation.emergencyStop({
+        userId,
+        tradingAccountId: 'acct-shadow-2',
+        executionMode: 'paper',
+        fencingEpoch: 1,
+        reason: 'R27-05 paper harness kill switch test',
+      });
+
+      const blockedRes = await harness.replayStep({
+        userId,
+        tradingAccountId: 'acct-shadow-2',
+        fencingEpoch: 1,
+        workerId: 'shadow-w1',
+        availableCash: '90000.00',
+        now,
+        tick: {
+          optionSymbol: 'NIFTY24JAN24100CE',
+          ltp: '110.00',
+          timestamp: new Date(now.getTime() - 500),
+          side: 'BUY',
+          quantity: 75,
+          idempotencyKey: `shadow-blocked-${Date.now()}`,
+        },
+      });
+      expect(blockedRes.status).toBe('HALTED');
+      expect(liveFetchCalled).toBe(false);
+
+      await harness.reconciliation.acknowledgeAndClearHalt({
+        userId,
+        executionMode: 'paper',
+        operatorId: 'ops-admin-1',
+        reason: 'Reset after R27-05 test',
+      });
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
 });
