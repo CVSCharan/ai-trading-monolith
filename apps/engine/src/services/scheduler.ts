@@ -28,6 +28,10 @@ export class TradingScheduler {
   }
 
   start(): void {
+    if (this.tasks.length > 0) {
+      this.logger.warn({ scheduledTasks: this.tasks.length }, 'TradingScheduler already started; skipping duplicate registration');
+      return;
+    }
     // 08:45 IST weekdays — pre-market Groww TOTP token refresh before 09:15 IST open
     this.tasks.push(
       cron.schedule(
@@ -121,6 +125,9 @@ export class TradingScheduler {
   stop(): void {
     for (const task of this.tasks) {
       task.stop();
+      if (typeof (task as unknown as { destroy?: () => void }).destroy === 'function') {
+        (task as unknown as { destroy: () => void }).destroy();
+      }
     }
     this.tasks = [];
     this.logger.info('TradingScheduler stopped');
