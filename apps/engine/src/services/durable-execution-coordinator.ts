@@ -3,10 +3,12 @@ import type { OrderIntentRow } from '../../../api/src/db/schema';
 import {
   OrderIntentService,
   type CreateOrderIntentInput,
+  type ExecutionMode,
   type OrderIntentState,
 } from './order-intent-service';
 import { applyOrderLifecycleEvent } from './order-state-machine';
 import type { SimulatedBrokerAdapter } from './simulated-broker';
+import { TradingHaltedError } from './reconciliation-coordinator';
 
 Decimal.set({ precision: 20, rounding: Decimal.ROUND_HALF_UP });
 
@@ -40,8 +42,19 @@ export class DurableExecutionCoordinator {
   ) {}
 
   async submitOrder(
-    input: CreateOrderIntentInput & { workerId: string; lotSize: number; tickSize: string },
+    input: CreateOrderIntentInput & {
+      workerId: string;
+      lotSize: number;
+      tickSize: string;
+      haltChecker?: (userId: string, mode: ExecutionMode) => Promise<{ halted: boolean; reason: string | null }>;
+    },
   ): Promise<OrderIntentRow> {
+    if (input.haltChecker) {
+      const halt = await input.haltChecker(input.userId, input.executionMode);
+      if (halt.halted) {
+        throw new TradingHaltedError(`Trading halted: ${halt.reason ?? 'reconciliation/kill-switch active'}`);
+      }
+    }
     const check = validateInstrumentTickAndLot({
       quantity: input.quantity,
       lotSize: input.lotSize,

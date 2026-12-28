@@ -73,7 +73,7 @@ jobs:
         run: |
           bunx drizzle-kit push --force
           bun test test/webhook-durability.integration.test.ts test/cors-http.test.ts test/rbac-and-csp.integration.test.ts
-          cd ../engine && bun test test/order-intents.integration.test.ts test/s2-fault-injection.integration.test.ts
+          cd ../engine && bun test test/order-intents.integration.test.ts test/s2-fault-injection.integration.test.ts test/s2-3-reconciliation.integration.test.ts
 
   playwright-e2e:
     name: Authenticated Playwright E2E
