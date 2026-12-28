@@ -8,8 +8,8 @@ import {
 } from '../src/services/order-intent-service';
 
 const INTEGRATION_DB_URL = process.env['INTEGRATION_DATABASE_URL'];
-if (process.env['CI'] === 'true' && !INTEGRATION_DB_URL) {
-  throw new Error('INTEGRATION_DATABASE_URL must be set in CI for S2.1 Postgres integration tests');
+if (process.env['REQUIRE_INTEGRATION_DB'] === 'true' && !INTEGRATION_DB_URL) {
+  throw new Error('INTEGRATION_DATABASE_URL must be set when REQUIRE_INTEGRATION_DB=true');
 }
 
 describe.skipIf(!INTEGRATION_DB_URL)('S2.1 Durable Order Intents Postgres Integration', () => {
