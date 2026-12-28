@@ -3,6 +3,7 @@ import {
   AlertDeduplicator,
   EngineMetricsRegistry,
   evaluateEngineReadiness,
+  evaluateMetricsAccess,
   isAuthorizedMetricsRequest,
   type DispatchedAlert,
 } from '../src/services/observability';
@@ -90,5 +91,36 @@ describe('S2.5 Operational Observability (S26-A1)', () => {
     expect(json).not.toContain('DATABASE_URL');
     expect(json).not.toContain('GROWW_');
     expect(json).not.toContain('UPSTOX_');
+
+    // Fail closed in production when ENGINE_METRICS_TOKEN is missing
+    expect(evaluateMetricsAccess(null, undefined, 'production')).toEqual({
+      authorized: false,
+      status: 503,
+      error: 'Metrics endpoint disabled: ENGINE_METRICS_TOKEN not set',
+    });
+    expect(evaluateMetricsAccess('Bearer wrong', 'tok-123', 'production').status).toBe(401);
+    expect(evaluateMetricsAccess('Bearer tok-123', 'tok-123', 'production').authorized).toBe(true);
+  });
+
+  it('continues increasing marketDataAgeMs during a complete feed outage and redacts secrets in alerts', async () => {
+    const metrics = new EngineMetricsRegistry();
+    const t0 = 1_700_000_000_000;
+    metrics.recordMarketTickTimestamp(t0);
+    expect(metrics.snapshot(t0 + 2_000).gauges.marketDataAgeMs).toBe(2_000);
+    expect(metrics.snapshot(t0 + 45_000).gauges.marketDataAgeMs).toBe(45_000);
+
+    const sent: DispatchedAlert[] = [];
+    const dedup = new AlertDeduplicator((a) => {
+      sent.push(a);
+    }, 10_000);
+    await dedup.trigger(
+      'DB_UNAVAILABLE',
+      'CRITICAL',
+      'Failed Bearer my-secret-jwt postgresql://user:pass@host/db GROWW_TOTP_SECRET=ABC123',
+      t0,
+    );
+    expect(sent[0]?.message).toContain('Bearer [REDACTED]');
+    expect(sent[0]?.message).toContain('postgresql://[REDACTED]');
+    expect(sent[0]?.message).toContain('GROWW_TOTP_SECRET=[REDACTED]');
   });
 });
