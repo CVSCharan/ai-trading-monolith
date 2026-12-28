@@ -13,26 +13,25 @@
     "lint": "eslint src --ext .ts"
   },
   "dependencies": {
-    "elysia": "^1.1.0",
     "@elysiajs/cors": "^1.1.0",
     "@elysiajs/jwt": "^1.1.0",
-    "drizzle-orm": "^0.45.2",
-    "postgres": "^3.4.0",
-    "zod": "^3.23.0",
-    "otplib": "^12.0.1",
-    "ws": "^8.18.0",
+    "@groww-trading/shared": "workspace:*",
+    "@groww-trading/strategy-core": "workspace:*",
     "date-fns": "^3.6.0",
+    "drizzle-orm": "^0.45.2",
+    "elysia": "^1.1.0",
+    "node-cron": "^4.0.0",
+    "otplib": "^12.0.1",
     "pino": "^9.0.0",
     "pino-pretty": "^11.0.0",
-    "node-cron": "^3.0.3",
-    "@groww-trading/shared": "workspace:*",
-    "@groww-trading/strategy-core": "workspace:*"
+    "postgres": "^3.4.0",
+    "ws": "^8.18.0",
+    "zod": "^3.23.0"
   },
   "devDependencies": {
-    "typescript": "^5.5.0",
-    "drizzle-kit": "^0.31.10",
     "@types/bun": "^1.1.0",
     "@types/ws": "^8.5.0",
-    "@types/node-cron": "^3.0.11"
+    "drizzle-kit": "^0.31.10",
+    "typescript": "^5.5.0"
   }
 }
