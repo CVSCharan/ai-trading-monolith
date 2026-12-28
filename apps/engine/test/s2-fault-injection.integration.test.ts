@@ -5,6 +5,9 @@ import { SimulatedBrokerAdapter } from '../src/services/simulated-broker';
 import { DurableExecutionCoordinator } from '../src/services/durable-execution-coordinator';
 
 const INTEGRATION_DB_URL = process.env['INTEGRATION_DATABASE_URL'];
+if (process.env['REQUIRE_INTEGRATION_DB'] === 'true' && !INTEGRATION_DB_URL) {
+  throw new Error('INTEGRATION_DATABASE_URL must be set when REQUIRE_INTEGRATION_DB=true');
+}
 
 describe.skipIf(!INTEGRATION_DB_URL)('S2.1/S2.2 Deterministic Fault-Injection Matrix', () => {
   let db: typeof import('../../api/src/db').db;
@@ -173,5 +176,45 @@ describe.skipIf(!INTEGRATION_DB_URL)('S2.1/S2.2 Deterministic Fault-Injection Ma
       tickSize: '0.05',
     });
     expect(rejected.state).toBe('REJECTED');
+  });
+
+  it('R24-06: recovers QUARANTINED intent -> ACCEPTED once eventual-consistency delay clears', async () => {
+    broker.reset();
+    broker.setFaultMode('EVENTUAL_CONSISTENCY_DELAY');
+    const created = await coordinator.submitOrder({
+      userId,
+      tradingAccountId: 'acct-sim-1',
+      executionMode: 'paper',
+      broker: 'simulated',
+      idempotencyKey: `fi-eventual-${Date.now()}`,
+      optionSymbol: 'NIFTY24JAN24000CE',
+      side: 'BUY',
+      quantity: 75,
+      limitPrice: '130.0000',
+      fencingEpoch: 1,
+      workerId: 'w1',
+      lotSize: 75,
+      tickSize: '0.05',
+    });
+    expect(broker.submissionCount).toBe(1);
+
+    // Simulate worker marking intent AMBIGUOUS before visibility caught up
+    const ambiguous = await intentService.updateIntentWithFencing({
+      intentId: created.id,
+      expectedStateVersion: created.stateVersion,
+      fencingEpoch: 1,
+      nextState: 'AMBIGUOUS',
+      lastError: 'Simulated post-submit ambiguity during eventual consistency window',
+    });
+
+    // Poll 1: not yet visible -> QUARANTINED
+    const quarantined = await coordinator.reconcileAmbiguousIntent(ambiguous, 1);
+    expect(quarantined.state).toBe('QUARANTINED');
+
+    // Poll 2: order now visible in broker orderBook -> recovers QUARANTINED -> ACCEPTED with 0 duplicate submissions
+    const recovered = await coordinator.reconcileAmbiguousIntent(quarantined, 1);
+    expect(recovered.state).toBe('ACCEPTED');
+    expect(recovered.brokerOrderId).toBe('SIM-1');
+    expect(broker.submissionCount).toBe(1);
   });
 });
