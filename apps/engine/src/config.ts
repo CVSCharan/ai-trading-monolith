@@ -43,6 +43,10 @@ const EnvSchema = z.object({
   ENABLE_LEADER_LOCK: z.coerce.boolean().default(true),
   LEADER_LOCK_STANDBY_MODE: z.coerce.boolean().default(false),
   LEADER_LOCK_KEY: z.coerce.number().default(1095325010), // 0x41495452 ('AITR')
+
+  // S2.1 Feature Flag (disabled by default; never overrides ENABLE_LIVE_TRADING=false)
+  USE_DURABLE_ORDER_INTENTS: z.string().optional().default('false'),
+  ENABLE_LIVE_TRADING: z.string().optional().default('false'),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
@@ -76,5 +80,9 @@ export const config = {
     maxDailyLossPct: env.DEFAULT_MAX_DAILY_LOSS_PCT,
     maxPositions: env.DEFAULT_MAX_POSITIONS,
     perTradeRiskPct: env.DEFAULT_PER_TRADE_RISK_PCT,
+  },
+  features: {
+    useDurableOrderIntents: env.USE_DURABLE_ORDER_INTENTS === 'true',
+    enableLiveTrading: env.ENABLE_LIVE_TRADING === 'true',
   },
 };

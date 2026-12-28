@@ -69,9 +69,11 @@ jobs:
         env:
           DATABASE_URL: postgres://postgres:postgres_ci_password@localhost:5432/ai_trader_ci
           INTEGRATION_DATABASE_URL: postgres://postgres:postgres_ci_password@localhost:5432/ai_trader_ci
+          REQUIRE_INTEGRATION_DB: "true"
         run: |
           bunx drizzle-kit push --force
           bun test test/webhook-durability.integration.test.ts test/cors-http.test.ts test/rbac-and-csp.integration.test.ts
+          cd ../engine && bun test test/order-intents.integration.test.ts
 
   playwright-e2e:
     name: Authenticated Playwright E2E
