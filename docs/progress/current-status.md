@@ -8,4 +8,4 @@
 - **VPS Post-Pull State (`ai-trader`):** Disk `45G` (`9.5G` used / `22%`, `35G` free); running primary rollback target `1d8d547` (`sha256:52fec4c5...`); secondary recovery `b57de0e4`; `952 MiB` RAM (`~291.9 MiB` / `30.7%` estimated headroom).
 - **Active Sprint:** Sprint 29 (Milestone #2, Issues [#44](https://github.com/CVSCharan/ai-trading-monolith/issues/44) & [#45](https://github.com/CVSCharan/ai-trading-monolith/issues/45)).
 - **ECC Reference:** `88e768f5966094ce7ee163d205ce61c0a566ae31` (`SECRET_SCAN_CLEAN`, `ENABLE_LIVE_TRADING=false`, `USE_DURABLE_ORDER_INTENTS=false`).
-- **Open Blockers:** Owner OCI VCN `80/443` ingress, `ai-trader-api.charan-cvs.dev` DNS A record (`129.225.122.202`), and actual `.env.api`/`.env.engine` staging on VPS.
+- **Open Blockers / Active Gates:** Render API remains suspended (`HTTP/2 503`, `x-render-routing: suspend`, free allowance exhausted — retained, not decommissioned, unavailable as live backend rollback); S29-E.3/E.4 controlled Vercel production cutover & 60m post-cutover observation in progress; Sprint 30 planned for authenticated API / Neon DB latency optimization.
