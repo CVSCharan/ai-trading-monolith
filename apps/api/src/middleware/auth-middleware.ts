@@ -1,4 +1,5 @@
 import { Elysia } from 'elysia';
+import { createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { auth } from '../auth';
 import { db } from '../db';
@@ -12,7 +13,7 @@ import {
   type BotScope,
 } from '../services/bot-auth';
 
-export interface AuthContext {
+export type AuthContext = {
   userId: string | null;
   userRole: string | null;
   sessionId: string | null;
@@ -27,6 +28,44 @@ export interface AuthContext {
 }
 
 let cachedDefaultBotUserId: string | null = null;
+
+const SESSION_CACHE_TTL_MS = 15_000;
+const SESSION_CACHE_MAX_ENTRIES = 500;
+const AUTH_SKIP_PREFIXES = ['/health', '/ready', '/metrics', '/api/csp-report', '/api/webhooks/', '/api/auth/'];
+const AUTH_INVALIDATE_PATHS = new Set([
+  '/api/auth/sign-out',
+  '/api/auth/change-password',
+  '/api/auth/reset-password',
+]);
+
+interface CachedAuthEntry {
+  ctx: AuthContext;
+  expiresAt: number;
+}
+
+const sessionCache = new Map<string, CachedAuthEntry>();
+
+function extractSessionCookieKey(cookieHeader: string | null): string | null {
+  if (!cookieHeader) return null;
+  const match = cookieHeader.match(/(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=([^;]+)/);
+  if (!match?.[1]) return null;
+  return createHash('sha256').update(match[1]).digest('hex');
+}
+
+export function invalidateSessionCacheByCookie(cookieHeader: string | null): void {
+  const key = extractSessionCookieKey(cookieHeader);
+  if (key) sessionCache.delete(key);
+}
+
+export function clearSessionCache(): void {
+  sessionCache.clear();
+}
+
+export function shouldSkipAuthLookup(pathname: string): boolean {
+  return AUTH_SKIP_PREFIXES.some((prefix) =>
+    prefix.endsWith('/') ? pathname.startsWith(prefix) : pathname === prefix,
+  );
+}
 
 async function resolveDefaultBotUserId(): Promise<string | null> {
   if (cachedDefaultBotUserId) return cachedDefaultBotUserId;
@@ -55,9 +94,23 @@ export const authPlugin = new Elysia({ name: 'auth-plugin' }).derive(
   { as: 'global' },
   async ({ request }) => {
     try {
+      const pathname = new URL(request.url).pathname;
+      if (AUTH_INVALIDATE_PATHS.has(pathname)) {
+        invalidateSessionCacheByCookie(request.headers.get('cookie'));
+      }
+      if (shouldSkipAuthLookup(pathname)) {
+        return {
+          userId: null,
+          userRole: null,
+          sessionId: null,
+          botName: null,
+          botScopes: null,
+          sessionUser: null,
+        };
+      }
+
       const authHeader = request.headers.get('authorization');
       if (authHeader?.toLowerCase().startsWith('bearer ')) {
-        const pathname = new URL(request.url).pathname;
         if (!isBotPathBlocked(pathname)) {
           const botMatch = verifyBotBearerToken(authHeader, parseBotApiKeys());
           if (botMatch) {
@@ -84,6 +137,15 @@ export const authPlugin = new Elysia({ name: 'auth-plugin' }).derive(
         };
       }
 
+      const cacheKey = extractSessionCookieKey(request.headers.get('cookie'));
+      if (cacheKey) {
+        const cached = sessionCache.get(cacheKey);
+        if (cached && cached.expiresAt > Date.now()) {
+          return cached.ctx;
+        }
+        if (cached) sessionCache.delete(cacheKey);
+      }
+
       const session = await auth.api.getSession({ headers: request.headers });
       if (!session?.user) {
         return {
@@ -105,14 +167,22 @@ export const authPlugin = new Elysia({ name: 'auth-plugin' }).derive(
           .limit(1);
         role = profile?.role ?? 'DEMO';
       }
-      return {
+      const resolvedCtx = {
         userId: user?.id ?? null,
         userRole: role ?? 'DEMO',
         sessionId: session.session?.id ?? null,
         botName: null,
         botScopes: null,
         sessionUser: user ? { ...user, role: role ?? 'DEMO' } : null,
-      };
+      } satisfies AuthContext;
+      if (cacheKey && resolvedCtx.userId) {
+        if (sessionCache.size >= SESSION_CACHE_MAX_ENTRIES) {
+          const oldestKey = sessionCache.keys().next().value;
+          if (oldestKey) sessionCache.delete(oldestKey);
+        }
+        sessionCache.set(cacheKey, { ctx: resolvedCtx, expiresAt: Date.now() + SESSION_CACHE_TTL_MS });
+      }
+      return resolvedCtx;
     } catch (err) {
       logger.warn({ err }, 'Failed to resolve Better Auth session');
       return {
