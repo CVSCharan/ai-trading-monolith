@@ -161,3 +161,26 @@ Terminating a cloud VM does **not** automatically remove all associated infrastr
     3. Insert `80/tcp` and `443/tcp` `ACCEPT` rules before the `REJECT` rule in active `INPUT` (matching the `REJECT` rule spec dynamically) and add the same two lines before `REJECT` in `/etc/iptables/rules.v4` for reboot persistence.
     4. Verify `docker ps`, `curl -sf http://127.0.0.1:3001/ready`, and external `80/443`, then cancel the timed rollback.
 - **Single-Writer & Mandatory Flags:** Stop standalone `ai-trader-engine` (`1d8d547`) gracefully (`docker stop -t 15 ai-trader-engine`) so `LeaderLockService` releases its advisory lock before starting Compose `engine`. Enforce `ENABLE_LIVE_TRADING=false` and `USE_DURABLE_ORDER_INTENTS=false` in both `.env.api` and `.env.engine`.
+
+---
+
+## S29-F.1 · Rollback & Disaster Recovery Runbook (Option B)
+
+> **Render Status (`2026-12-29`):** `https://ai-trader-api-jpl9.onrender.com/health` returns `HTTP/2 503` (`x-render-routing: suspend`, free allowance exhausted). **Render is retained for historical configuration only and MUST NOT be treated as an active rollback target.**
+
+### 1. Separated Rollback Matrix
+| Layer | Known-Good Target | Rollback Action | Notes |
+|---|---|---|---|
+| **Frontend (Vercel)** | `dpl_JCJ79zdv8Y2EX3GERFYwRg5g2xFP` (`https://ai-trader-api.charan-cvs.dev`) | `vercel promote <prev-vps-dpl-id>` | Do **not** roll back to `dpl_GkksitZiEoUTHdD3CX5RYZqLMjP4` (it points to suspended Render). |
+| **Control Plane API** | `ghcr.io/cvscharan/ai-trader-api@sha256:1283706e334a84740971f673e1ae7fa47d95a5cc8b4335364dd75118c660636a` | Pin previous compatible digest in `docker-compose.yml` + `docker compose up -d --no-deps api` | Keep `ENABLE_LIVE_TRADING=false` and `USE_DURABLE_ORDER_INTENTS=false`. |
+| **Reverse Proxy (Caddy)** | `caddy:2.8-alpine@sha256:af32e97399febea808609119bb21544d0265c58a02836576e32a2d082c262c17` | Restore backed-up `Caddyfile` / `docker-compose.yml` | Verify `/metrics` & `/ready` return `403` externally. |
+| **Trading Engine** | `1d8d547` (`sha256:52fec4c5...`) / `rollback-b57de0e4` | `docker stop -t 30 ai-trader-engine` then start rollback image | Single-leader lock (`0x41495452`) prevents duplicate schedulers. |
+| **Database (Neon)** | Neon PITR / branch snapshot | Restore Neon branch; verify additive schema compatibility | Zero destructive migrations permitted during Sprint 29/30. |
+
+### 2. Complete VPS Failure Recovery Procedure (Cold Host Rebuild)
+1. **Provision New Host & Networking:** Provision Ubuntu 22.04/24.04 host; open `22/tcp`, `80/tcp`, `443/tcp` in Cloud Security Group + host firewall.
+2. **Verify Single-Leader Fencing:** Before starting `ai-trader-engine` on the replacement host, confirm the old host is powered off or stop the old engine so `pg_advisory_lock(0x41495452)` / `leader_leases` is released (prevents duplicate schedulers).
+3. **Update DNS:** Point `ai-trader-api.charan-cvs.dev` A record (`TTL 300`) to the new host's public IPv4.
+4. **Restore Secrets & Compose:** Restore `.env.api`, `.env.engine` (`chmod 600`), `Caddyfile`, and pinned `docker-compose.yml` from operator's encrypted backup. Enforce `ENABLE_LIVE_TRADING=false` and `USE_DURABLE_ORDER_INTENTS=false`.
+5. **Start & Verify:** `docker compose --env-file .env.api up -d` + start `ai-trader-engine`, verify `https://ai-trader-api.charan-cvs.dev/health` (`200`), `http://127.0.0.1:3001/ready` (`ready:true, leader:true`), and `https://ai-trader.charan-cvs.dev/` login.
+6. **Target Objectives (Free-Tier Topology):** **RTO:** ~15–30 minutes (DNS propagation + image pull); **RPO:** `0` committed DB transactions (managed by Neon PostgreSQL). High availability is **not** claimed on a single VPS.

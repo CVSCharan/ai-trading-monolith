@@ -17,9 +17,26 @@
 | **S29-C2** | Backend Eng | Deploy Plan | Preserve healthy standalone `1d8d547` engine (`LeaderLockService` `leader:true`); Render confirmed suspended (HTTP 503 `x-render-routing: suspend`) | `DONE` |
 | **S29-D** | SRE / QA | `S29-C1/C2` | 60-sample soak (`3546.3s`, `60/60` `/health` 200, `p95=404.9ms`, `min 27.6%`/`avg 43.3%` RAM headroom, `0` OOMs/restarts); evidence in `docs/audits/s29-d/` | `CONDITIONAL_PASS` |
 | **S29-E.0–E.2** | Release / QA | `S29-D` | Evidence preservation, Caddy digest pinning, negative RBAC/CORS/WS checks, `vercel.json` CSP update, isolated Vercel Preview E2E (`ai-trading-370oay57x`) | `DONE` |
-| **S29-E.3–E.4** | Release / SRE | Preview PASS | Controlled Vercel Production cutover + 60-minute post-cutover observation | `IN_PROGRESS` |
-| **S29-F** | SRE / Trading QA | Cutover PASS | 24-hour extended runtime observation + 5 qualifying paper-trading sessions (`0/5`) | `LOCKED` |
+| **S29-E.3–E.4** | Release / SRE | Preview PASS | PR #48 (`93df24c`, `10/10` CI), Vercel Prod `dpl_JCJ79zdv8Y2EX3GERFYwRg5g2xFP`; `3606.1s` soak (`33/33` connected, `28` client-sleep missed) | `CONDITIONAL_PASS` |
+| **S29-F.0** | Release Eng | `S29-E.4` | Preserve S29-E soak script, JSONL, Playwright E2E, and honest summary in `docs/audits/s29-e/` | `DONE` |
+| **S29-F.1** | SRE / DevOps | `S29-E.3` | Rollback & DR runbook in `docs/deployment/vps-runbook.md` (Render marked `UNAVAILABLE` 503; RTO/RPO & `0x41495452` fencing) | `DONE` |
+| **S29-F.2** | SRE | `S29-F.1` | Persistent VPS `systemd` monitor (`ai-trader-monitor.service`) deployed (`active`); 60m uninterrupted + 24h observation running | `IN_PROGRESS` |
+| **S29-F.3** | Trading QA | `S29-F.2` | 5 qualifying paper-trading market sessions (`0/5` — awaits 5 live exchange sessions) | `PENDING` |
+| **S29-F.4** | Security Eng | `S29-E.1` | CSRF (`403` missing/evil Origin), `/api/csp-report` (`204`), `SameSite=None; Secure; HttpOnly`, negative RBAC, WS auth, `bun audit` (11 advisories) | `DONE` |
 | **S29-G** | Release Lead | All Evidence | ECC audit (`88e768f`: `SECRET_SCAN_CLEAN`, flags verified) & final Sprint 29 closure | `IN_REVIEW` |
+
+## Sprint 29 Closure Checklist (`7/11` Complete)
+- [x] Production frontend cutover (`dpl_JCJ79zdv8Y2EX3GERFYwRg5g2xFP`)
+- [x] Caddy digest pinning (`sha256:af32e973...`)
+- [x] Authenticated browser regression (`ai-trader.charan-cvs.dev`)
+- [x] WebSocket and negative RBAC verification
+- [x] Preserve S29-E audit evidence (`docs/audits/s29-e/`)
+- [x] Establish functional rollback and recovery runbook (`docs/deployment/vps-runbook.md`)
+- [x] Close security verification gaps (CSRF, `/api/csp-report`, `bun audit` recorded; CSP enforcement deferred to post-observation gate)
+- [ ] Complete uninterrupted 60-minute observation (`ai-trader-monitor.service` running)
+- [ ] Complete 24-hour extended monitoring (`ai-trader-monitor.service` running)
+- [ ] Complete five paper-trading market sessions (`0/5`)
+- [ ] Final Sprint 29 owner acceptance
 
 ## Five-Session Paper/Shadow Observation Tracker (`0/5` — Locked)
 - [ ] **Session 1:** Baseline execution & ledger consistency
