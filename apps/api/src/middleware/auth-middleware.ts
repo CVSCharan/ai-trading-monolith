@@ -37,13 +37,24 @@ const AUTH_INVALIDATE_PATHS = new Set([
   '/api/auth/change-password',
   '/api/auth/reset-password',
 ]);
+const PRIVILEGED_OR_SENSITIVE_PREFIXES = [
+  '/api/live',
+  '/api/engine',
+  '/api/user',
+  '/api/audit',
+  '/api/groww',
+  '/api/upstox',
+  '/api/auth',
+  '/api/backtest',
+];
 
-interface CachedAuthEntry {
+type CachedAuthEntry = {
   ctx: AuthContext;
   expiresAt: number;
-}
+};
 
 const sessionCache = new Map<string, CachedAuthEntry>();
+let cacheEpoch = 0;
 
 function extractSessionCookieKey(cookieHeader: string | null): string | null {
   if (!cookieHeader) return null;
@@ -53,11 +64,22 @@ function extractSessionCookieKey(cookieHeader: string | null): string | null {
 }
 
 export function invalidateSessionCacheByCookie(cookieHeader: string | null): void {
+  cacheEpoch += 1;
   const key = extractSessionCookieKey(cookieHeader);
   if (key) sessionCache.delete(key);
 }
 
+export function invalidateSessionCacheByUserId(userId: string): void {
+  cacheEpoch += 1;
+  for (const [k, entry] of sessionCache.entries()) {
+    if (entry.ctx.userId === userId) {
+      sessionCache.delete(k);
+    }
+  }
+}
+
 export function clearSessionCache(): void {
+  cacheEpoch += 1;
   sessionCache.clear();
 }
 
@@ -65,6 +87,44 @@ export function shouldSkipAuthLookup(pathname: string): boolean {
   return AUTH_SKIP_PREFIXES.some((prefix) =>
     prefix.endsWith('/') ? pathname.startsWith(prefix) : pathname === prefix,
   );
+}
+
+export function isCacheEligibleRequest(method: string, pathname: string): boolean {
+  const upper = method.toUpperCase();
+  if (upper !== 'GET' && upper !== 'HEAD') return false;
+  return !PRIVILEGED_OR_SENSITIVE_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
+export function getSessionCacheEntryForTest(cookieHeader: string | null): AuthContext | null {
+  const key = extractSessionCookieKey(cookieHeader);
+  if (!key) return null;
+  const entry = sessionCache.get(key);
+  if (!entry || entry.expiresAt <= Date.now()) {
+    if (entry) sessionCache.delete(key);
+    return null;
+  }
+  return entry.ctx;
+}
+
+export function setSessionCacheEntryForTest(
+  cookieHeader: string | null,
+  ctx: AuthContext,
+  sessionExpiresAtMs: number,
+  nowMs = Date.now(),
+): boolean {
+  const key = extractSessionCookieKey(cookieHeader);
+  if (!key || !ctx.userId || sessionExpiresAtMs <= nowMs) return false;
+  const boundedExpiry = Math.min(nowMs + SESSION_CACHE_TTL_MS, sessionExpiresAtMs);
+  if (sessionCache.size >= SESSION_CACHE_MAX_ENTRIES) {
+    const oldestKey = sessionCache.keys().next().value;
+    if (oldestKey) sessionCache.delete(oldestKey);
+  }
+  sessionCache.set(key, { ctx, expiresAt: boundedExpiry });
+  return true;
+}
+
+export function getSessionCacheSizeForTest(): number {
+  return sessionCache.size;
 }
 
 async function resolveDefaultBotUserId(): Promise<string | null> {
@@ -137,7 +197,8 @@ export const authPlugin = new Elysia({ name: 'auth-plugin' }).derive(
         };
       }
 
-      const cacheKey = extractSessionCookieKey(request.headers.get('cookie'));
+      const cacheEligible = isCacheEligibleRequest(request.method, pathname);
+      const cacheKey = cacheEligible ? extractSessionCookieKey(request.headers.get('cookie')) : null;
       if (cacheKey) {
         const cached = sessionCache.get(cacheKey);
         if (cached && cached.expiresAt > Date.now()) {
@@ -146,8 +207,10 @@ export const authPlugin = new Elysia({ name: 'auth-plugin' }).derive(
         if (cached) sessionCache.delete(cacheKey);
       }
 
+      const epochAtStart = cacheEpoch;
       const session = await auth.api.getSession({ headers: request.headers });
-      if (!session?.user) {
+      const rawUser = session?.user as (AuthContext['sessionUser'] & { banned?: boolean | null }) | undefined;
+      if (!rawUser || rawUser.banned) {
         return {
           userId: null,
           userRole: null,
@@ -157,7 +220,7 @@ export const authPlugin = new Elysia({ name: 'auth-plugin' }).derive(
           sessionUser: null,
         };
       }
-      const user = session.user as AuthContext['sessionUser'];
+      const user: AuthContext['sessionUser'] = rawUser;
       let role = user?.role ?? null;
       if (!role && user?.id) {
         const [profile] = await db
@@ -170,17 +233,23 @@ export const authPlugin = new Elysia({ name: 'auth-plugin' }).derive(
       const resolvedCtx = {
         userId: user?.id ?? null,
         userRole: role ?? 'DEMO',
-        sessionId: session.session?.id ?? null,
+        sessionId: session?.session?.id ?? null,
         botName: null,
         botScopes: null,
         sessionUser: user ? { ...user, role: role ?? 'DEMO' } : null,
       } satisfies AuthContext;
-      if (cacheKey && resolvedCtx.userId) {
+      const sessionExpiresAtMs = session?.session?.expiresAt
+        ? new Date(session.session.expiresAt).getTime()
+        : Date.now() + SESSION_CACHE_TTL_MS;
+      if (cacheKey && resolvedCtx.userId && cacheEpoch === epochAtStart && sessionExpiresAtMs > Date.now()) {
         if (sessionCache.size >= SESSION_CACHE_MAX_ENTRIES) {
           const oldestKey = sessionCache.keys().next().value;
           if (oldestKey) sessionCache.delete(oldestKey);
         }
-        sessionCache.set(cacheKey, { ctx: resolvedCtx, expiresAt: Date.now() + SESSION_CACHE_TTL_MS });
+        sessionCache.set(cacheKey, {
+          ctx: resolvedCtx,
+          expiresAt: Math.min(Date.now() + SESSION_CACHE_TTL_MS, sessionExpiresAtMs),
+        });
       }
       return resolvedCtx;
     } catch (err) {
