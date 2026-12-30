@@ -1,11 +1,22 @@
-# Documentation Index
+# AI Trader Documentation Index
 
-| Folder | Contents |
+Start every new AI agent or engineering session with the **7-Step Context Retrieval Sequence** defined in [AGENTS.md](../AGENTS.md):
+
+1. [AGENTS.md](../AGENTS.md) — Agent rules, safety invariants, and Definition of Done
+2. [CLAUDE.md](../CLAUDE.md) — Codebase rules (IST timezone, `strategy-core` zero-dep constraints, live trading guardrails)
+3. [docs/CONTEXT.md](CONTEXT.md) — Product goals, architecture, stack, and topology
+4. [docs/PROJECT_STATUS.md](PROJECT_STATUS.md) — Current verified production baseline, digests, and metrics
+5. [docs/context/latest-handoff.md](context/latest-handoff.md) — Latest session handoff and immediate next steps
+6. [docs/planning/current-sprint.md](planning/current-sprint.md) — Active Sprint 29/30 task register
+7. [docs/planning/risk-register.md](planning/risk-register.md) — Open operational and security risks
+
+---
+
+## Documentation Map
+
+| Layer | Canonical Documents |
 |---|---|
-| [architecture/](./architecture/) | System architecture, ADRs, Passkeys/sessions, Disaster Recovery (DP/DM/DR), Kronos AI, [Phase S2 Trading Integrity Specs](./architecture/phase-s2-trading-integrity-specs.md) |
-| [planning/](./planning/) | Project plan, implementation plan, Phase 1 spec, Strategy v2 & discipline roadmaps, AI Agents (OpenBot / ADK / n8n / MCP) |
-| [audits/](./audits/) | Final audit verdict, gaps register, and UI/UX review |
-| [deployment/](./deployment/) | Production checklist, Vercel hybrid topology, Static-IP VPS runbook, and multi-app architecture |
-| [guides/](./guides/) | Algo trading guide (backtest to live bot) |
-| [progress/](./progress/) | [current-status.md](./progress/current-status.md) (context retrieval), Kanban [board.md](./progress/board.md), [sprints/](./progress/sprints/) (`sprint-25.md`–`sprint-29.md`), and daily logs |
-| [references/](./references/) | Reference skills and domain notes |
+| **Planning & Backlog** | [ROADMAP.md](ROADMAP.md) · [BACKLOG.md](BACKLOG.md) · [planning/current-sprint.md](planning/current-sprint.md) · [planning/risk-register.md](planning/risk-register.md) · [progress/sprints/sprint-30.md](progress/sprints/sprint-30.md) |
+| **Deployment & Operations** | [deployment/environment-matrix.md](deployment/environment-matrix.md) · [deployment/release-history.md](deployment/release-history.md) |
+| **Context & History** | [context/latest-handoff.md](context/latest-handoff.md) · [context/execution-log.md](context/execution-log.md) |
+| **Architecture & Audits** | [architecture/](architecture) · [audits/](audits) · [guides/](guides) · [references/](references) |

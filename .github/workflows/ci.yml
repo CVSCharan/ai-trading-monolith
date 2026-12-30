@@ -21,6 +21,8 @@ jobs:
         run: bun run typecheck
       - name: Lint
         run: bun run lint
+      - name: Validate documentation governance
+        run: bun run validate:docs
 
   test:
     name: Test (TZ Matrix)
