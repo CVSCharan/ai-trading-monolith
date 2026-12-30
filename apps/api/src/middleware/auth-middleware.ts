@@ -31,7 +31,17 @@ let cachedDefaultBotUserId: string | null = null;
 
 const SESSION_CACHE_TTL_MS = 15_000;
 const SESSION_CACHE_MAX_ENTRIES = 500;
-const AUTH_SKIP_PREFIXES = ['/health', '/ready', '/metrics', '/api/csp-report', '/api/webhooks/', '/api/auth/'];
+const AUTH_SKIP_EXACT = new Set([
+  '/health',
+  '/ready',
+  '/metrics',
+  '/api/csp-report',
+  '/api/auth/get-session',
+  '/api/auth/sign-in/email',
+  '/api/auth/sign-up/email',
+  '/api/auth/sign-out',
+]);
+const AUTH_SKIP_WEBHOOK_PREFIX = '/api/webhooks/';
 const AUTH_INVALIDATE_PATHS = new Set([
   '/api/auth/sign-out',
   '/api/auth/change-password',
@@ -84,9 +94,7 @@ export function clearSessionCache(): void {
 }
 
 export function shouldSkipAuthLookup(pathname: string): boolean {
-  return AUTH_SKIP_PREFIXES.some((prefix) =>
-    prefix.endsWith('/') ? pathname.startsWith(prefix) : pathname === prefix,
-  );
+  return AUTH_SKIP_EXACT.has(pathname) || pathname.startsWith(AUTH_SKIP_WEBHOOK_PREFIX);
 }
 
 export function isCacheEligibleRequest(method: string, pathname: string): boolean {

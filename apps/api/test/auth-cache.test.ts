@@ -33,6 +33,8 @@ describe('Sprint 30-B.1 auth middleware security & cache hardening', () => {
     expect(shouldSkipAuthLookup('/api/auth/get-session')).toBe(true);
     expect(shouldSkipAuthLookup('/api/auth/sign-in/email')).toBe(true);
     expect(shouldSkipAuthLookup('/api/webhooks/bot')).toBe(true);
+    expect(shouldSkipAuthLookup('/api/auth/session')).toBe(false);
+    expect(shouldSkipAuthLookup('/api/auth/change-password')).toBe(false);
     expect(shouldSkipAuthLookup('/api/market/sessions')).toBe(false);
     expect(shouldSkipAuthLookup('/api/live/enable')).toBe(false);
   });
