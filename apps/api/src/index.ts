@@ -44,12 +44,18 @@ import { isOriginAllowed } from './utils/cors-policy';
 
 const app = new Elysia()
   .derive(({ request, set }) => {
+    const reqStartMs = performance.now();
     const requestId = request.headers.get('x-request-id') ?? crypto.randomUUID();
     set.headers['x-request-id'] = requestId;
     set.headers['x-content-type-options'] = 'nosniff';
     set.headers['x-frame-options'] = 'DENY';
     set.headers['referrer-policy'] = 'strict-origin-when-cross-origin';
-    return { requestId };
+    return { requestId, reqStartMs };
+  })
+  .onAfterHandle(({ set, reqStartMs }) => {
+    if (typeof reqStartMs === 'number') {
+      set.headers['server-timing'] = `total;dur=${(performance.now() - reqStartMs).toFixed(1)}`;
+    }
   })
   .onError(({ code, error, requestId, request, set }) => {
     const url = new URL(request.url);
