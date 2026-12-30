@@ -1,5 +1,7 @@
 # CLAUDE.md - Groww Trading System
 
+> **Governance & Context Recovery:** See [AGENTS.md](./AGENTS.md) for the mandatory 7-step context retrieval sequence, release gates, and Definition of Done, and [docs/README.md](./docs/README.md) for the canonical documentation index.
+
 ## Project-Wide Rules
 
 ### Time & Timezone (CRITICAL)
@@ -62,9 +64,9 @@
 ```
 ai-trading-monolith/
 ├── apps/
-│   ├── api/              # Elysia backend (Vercel Functions)
+│   ├── api/              # Elysia backend (Oracle VPS / Docker)
 │   ├── web/              # React frontend (Vercel Static)
-│   └── engine/           # Long-lived trading engine (VPS/Docker)
+│   └── engine/           # Long-lived trading engine (Oracle VPS / Docker)
 ├── packages/
 │   ├── strategy-core/    # Pure strategy logic (depends on shared only)
 │   └── shared/           # Types, constants, timezone helpers
