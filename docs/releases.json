@@ -1,0 +1,34 @@
+{
+  "schemaVersion": "1.0",
+  "updated": "2026-12-31T03:45:00+05:30",
+  "components": {
+    "api": {
+      "deployedCommit": "1324462",
+      "imageDigest": "ghcr.io/cvscharan/ai-trader-api@sha256:999b9382413e87a38b98a77e54985ae7504e23cbbf78f5b79198faaabceeee8d",
+      "release": "Release B (PR #50)"
+    },
+    "apiRollback": {
+      "deployedCommit": "35c31fc",
+      "imageDigest": "ghcr.io/cvscharan/ai-trader-api@sha256:f81ee6c2c6ff31a8d42dd85cb87de1f6855ffdf5fa8e66f8e439658d5537a7ef",
+      "release": "Release A (PR #54)"
+    },
+    "engine": {
+      "deployedCommit": "1d8d547",
+      "imageDigest": "ghcr.io/cvscharan/ai-trader-engine@sha256:52fec4c58a3cf511fc7b63cb03daba6c6980b86b3044115b0a700fd1889b5166",
+      "release": "Engine baseline"
+    },
+    "caddy": {
+      "deployedCommit": null,
+      "imageDigest": "caddy:2.8-alpine@sha256:af32e97399febea808609119bb21544d0265c58a02836576e32a2d082c262c17"
+    },
+    "databasePrimary": {
+      "deployedCommit": null,
+      "resource": "Neon SG aged-lab-59772570 (Groww-AI-Trading-SG-Rehearsal)"
+    },
+    "databaseColdRecovery": {
+      "deployedCommit": null,
+      "resource": "Neon Ohio square-term-39311899 + ohio_pre_sg_cutover.dump"
+    }
+  },
+  "canonicalReleaseCommits": ["1324462", "1d8d547", "35c31fc"]
+}
