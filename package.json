@@ -16,6 +16,7 @@
     "test:unit": "bun test --path-ignore-patterns=\"**/dist/**\"",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
+    "validate:docs": "bun run scripts/validate-docs.ts",
     "format": "prettier --write \"**/*.{ts,tsx,json,md}\"",
     "db:generate": "turbo run db:generate --filter=@groww-trading/api",
     "db:migrate": "turbo run db:migrate --filter=@groww-trading/api",
