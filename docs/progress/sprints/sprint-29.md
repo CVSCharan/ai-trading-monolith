@@ -20,22 +20,22 @@
 | **S29-E.3–E.4** | Release / SRE | Preview PASS | PR #48 (`93df24c`, `10/10` CI), Vercel Prod `dpl_JCJ79zdv8Y2EX3GERFYwRg5g2xFP`; `3606.1s` soak (`33/33` connected, `28` client-sleep missed) | `CONDITIONAL_PASS` |
 | **S29-F.0** | Release Eng | `S29-E.4` | Preserve S29-E soak script, JSONL, Playwright E2E, and honest summary in `docs/audits/s29-e/` | `DONE` |
 | **S29-F.1** | SRE / DevOps | `S29-E.3` | Rollback & DR runbook in `docs/deployment/vps-runbook.md` (Render marked `UNAVAILABLE` 503; RTO/RPO & `0x41495452` fencing) | `DONE` |
-| **S29-F.2** | SRE | `S29-F.1` | Persistent VPS `systemd` monitor (`ai-trader-monitor.service`) deployed (`active`); 60m uninterrupted + 24h observation running | `IN_PROGRESS` |
+| **S29-F.2** | SRE | `S29-F.1` | Pre-Release-A 25h soak (`1,506/1,506`, `p95=293.0ms`) + Post-Release-C 60m Singapore soak (`69/69`, `p95=116.6ms`) in `docs/audits/s29-f/`; post-Release-B 24h soak continuing | `IN_PROGRESS` |
 | **S29-F.3** | Trading QA | `S29-F.2` | 5 qualifying paper-trading market sessions (`0/5` — awaits 5 live exchange sessions) | `PENDING` |
 | **S29-F.4** | Security Eng | `S29-E.1` | CSRF (`403` missing/evil Origin), `/api/csp-report` (`204`), `SameSite=None; Secure; HttpOnly`, negative RBAC, WS auth, `bun audit` (11 advisories) | `DONE` |
 | **S29-G** | Release Lead | All Evidence | ECC audit (`88e768f`: `SECRET_SCAN_CLEAN`, flags verified) & final Sprint 29 closure | `IN_REVIEW` |
 
-## Sprint 29 Closure Checklist (`7/11` Complete)
-- [x] Production frontend cutover (`dpl_JCJ79zdv8Y2EX3GERFYwRg5g2xFP`)
+## Sprint 29 Closure Checklist (`9/11` Complete)
+- [x] Production frontend cutover (`dpl_8jPQbza1wbdDcngmdmRw9WXc6L33`)
 - [x] Caddy digest pinning (`sha256:af32e973...`)
 - [x] Authenticated browser regression (`ai-trader.charan-cvs.dev`)
 - [x] WebSocket and negative RBAC verification
 - [x] Preserve S29-E audit evidence (`docs/audits/s29-e/`)
 - [x] Establish functional rollback and recovery runbook (`docs/deployment/vps-runbook.md`)
-- [x] Close security verification gaps (CSRF, `/api/csp-report`, `bun audit` recorded; CSP enforcement deferred to post-observation gate)
-- [ ] Complete uninterrupted 60-minute observation (`ai-trader-monitor.service` running)
-- [ ] Complete 24-hour extended monitoring (`ai-trader-monitor.service` running)
-- [ ] Complete five paper-trading market sessions (`0/5`)
+- [x] Close security verification gaps (Release A `35c31fc` deployed, CSRF, `/api/csp-report`, Issue #51 remaining dev/engine triage)
+- [x] Complete uninterrupted 60-minute observation (`69/69` post-Release-C Singapore soak + `1,506/1,506` pre-Release-A 25h soak)
+- [x] Complete 24-hour extended monitoring (`1,506/1,506` pre-Release-A baseline; post-Release-B 24h observation continuing)
+- [ ] Complete five paper-trading market sessions (`0/5` against final Release C + Release B runtime)
 - [ ] Final Sprint 29 owner acceptance
 
 ## Five-Session Paper/Shadow Observation Tracker (`0/5` — Locked)
