@@ -18,7 +18,7 @@ const StrategyBodySchema = z.object({
   lots: z.number().int().min(1).max(100).default(1),
   expiryPreference: z.enum(['WEEKLY', 'MONTHLY']).default('WEEKLY'),
   avoidExpiryDays: z.number().int().min(0).max(10).default(2),
-  riskParams: z.record(z.unknown()).default({}),
+  riskParams: z.record(z.string(), z.unknown()).default({}),
   isActive: z.boolean().default(true),
 });
 

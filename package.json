@@ -35,6 +35,9 @@
     "turbo": "^2.0.0"
   },
   "packageManager": "bun@1.1.0",
+  "overrides": {
+    "zod": "^4.6.7"
+  },
   "engines": {
     "bun": ">=1.1.0"
   }
