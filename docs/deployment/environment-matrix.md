@@ -9,6 +9,6 @@
 | **Reverse Proxy** | Oracle Always Free VPS | Ports `80`, `443` (Hostinger DNS `A` record) | `caddy:2.8-alpine@sha256:af32e97399febea808609119bb21544d0265c58a02836576e32a2d082c262c17` | Auto-TLS via Let's Encrypt |
 | **Trading Engine** | Oracle Always Free VPS | Internal (`{"ready":true,"leader":true,"hostId":"engine-1"}`) | `ghcr.io/cvscharan/ai-trader-engine@sha256:52fec4c58a3cf511fc7b63cb03daba6c6980b86b3044115b0a700fd1889b5166` (`1d8d547`) | Standalone leader preserved; paper mode only |
 | **Primary Database** | Neon Free (`free_v3`, `aws-ap-southeast-1` Singapore) | Project `aged-lab-59772570` (`Groww-AI-Trading-SG-Rehearsal`) | PostgreSQL 18 | Authoritative DB (`SELECT 1 p95=49.09 ms`, `34` tables verified) |
-| **Cold Recovery DB** | Neon Free (`us-east-2` Ohio) | Project `square-term-39311899` | PostgreSQL 18.7 | Retained cold recovery source + `ohio_pre_sg_cutover.dump` (reconcile SG writes before rollback) |
+| **Cold Recovery DB** | Neon Free (`us-east-2` Ohio) | Project `square-term-39311899` | PostgreSQL 18.7 | Retained cold recovery source + `ohio_pre_sg_cutover.dump` (`244,519 B`, `PGDMP`, `sha256=c088349c...`; reconcile SG writes before rollback) |
 | **Legacy API (Suspended)** | Render Free | `ai-trader-api-jpl9.onrender.com` | `HTTP 503` UNAVAILABLE | Free allowance exhausted; retired from active path |
 | **Automation (n8n)** | Altare Free Node.js Sandbox | `us-pdx02.altare.global:25945` | n8n `1.76.1` | Market-hours keep-alive & RSS webhook ingestion |

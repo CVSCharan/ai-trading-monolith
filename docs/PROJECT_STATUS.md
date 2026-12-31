@@ -1,7 +1,7 @@
 # AI Trader — Verified Project & Production Status
 
-> **Last Reconciled:** `2026-12-31 03:08 IST`
-> **Repository `main`:** `bcbbf5d` (PR #56 merged; distinct from deployed component commits below)
+> **Last Reconciled:** `2026-12-31 03:45 IST`
+> **Repository `main`:** `bc3729d`
 > **Overall Release Verdict:** **`CONDITIONAL GO`** for paper-trading operations · **`NO-GO`** for live trading.
 
 ---
@@ -28,14 +28,21 @@
   - `/api/market/sessions`: `200/200`, `p50=2.3 ms`, **`p95=7.0 ms`**
   - `/api/strategies`: `200/200`, `p50=100.9 ms`, **`p95=201.6 ms`**
   - `/api/trades/recent`: `200/200`, `p50=101.3 ms`, **`p95=130.0 ms`**
-  - `/api/auth/get-session` (burst): `157/200` (`78.5%` success, `43` legitimate `429` from `api-global` `300 req/min` limiter, `0` 5xx), `p50=206.0 ms`, **`p95=234.0 ms`** → **Latency target achieved; reliability qualification conditional.**
-- **Controlled Representative Auth Reliability Retest (`2026-12-31 IST`):** `15/15` paced requests (`200ms` spacing) to `https://ai-trader-api.charan-cvs.dev/api/auth/get-session` returned `HTTP 200` (`100%` success, `0` `429`, `0` errors; client-side `p50=304.5 ms`, `p95=3058.5 ms`).
-- **Issue #51 Security Triage (`bun audit` on `bcbbf5d`):** `7` advisories remaining (`cross-spawn@7.0.6` under `eslint`, `minimatch@3.1.5`/`9.0.9` under `eslint`/`@typescript-eslint`, `esbuild@0.18.20` under `drizzle-kit`, and transitive `zod@3.25.76` inside `@scalar/themes/@scalar/types` only; direct `apps/engine` & `apps/api` `zod` is patched `4.6.7`).
+  - `/api/auth/get-session` (burst): `157/200` (`78.5%` success, `43` legitimate `429`, `0` 5xx), `p50=206.0 ms`, **`p95=234.0 ms`** → **Latency target achieved; reliability conditional.**
+- **Post-Release-B Monitoring Export (`S29-F`, verified `2026-12-31 IST`):**
+  - **Monitor log window (`2026-12-29T15:55` → `2026-12-30T22:52` UTC, `1,858` samples):** `web_200=1858/1858`, `health_200=1848`, `502=10` (all confined to `2026-12-30T19:36–19:45` UTC — the Release B rebuild restarts, not a runtime failure), `engine_ready=1848`, `restarts=0`, `oom=0`, `headroom_min=30.9%`, `gap_max=60.07s`.
+  - **Post-Release-B window (since API container start `2026-12-30T21:13:44` UTC):** `116` samples exported → [s29f_post_release_b_soak.jsonl](./audits/s29-f/s29f_post_release_b_soak.jsonl) — `0` non-200 web/health, `health p95=115.2 ms`, `max=206.6 ms`, `headroom min=35.6%`, `0` restarts/OOMs.
+  - **24-hour post-Release-B qualification status:** **IN PROGRESS** — only `~2h` elapsed at export (`2026-12-30T23:09 UTC`); full 24h window requires `2026-12-31T21:13 UTC` (`2027-01-01 02:43 IST`).
+  - **Container telemetry:** API `Restarts=0 OOM=false`; Engine `Restarts=0 OOM=false`; `docker stats` headroom ≥ 35%.
+  - **Backup checksum (`S29-F` recovery):** `ohio_pre_sg_cutover.dump` (244,519 B, `pg_dump` custom format, header `PGDMP`), `sha256=c088349cc432221971899caed1867b3718cf43b8c015a572c535badfb62db44e`; **finding:** file permissions `-rw-r--r-- root:root` (world-readable, unencrypted) — owner action required (`chmod 600` / GPG encryption).
+- **Controlled Representative Auth Reliability Retest (`2026-12-31 IST`):** `15/15` paced requests → `HTTP 200` (`100%`, `0` 429, `0` errors; client `p50=304.5 ms`, `p95=3058.5 ms`).
+- **200-Request Paced Auth Benchmark (`2026-12-31 IST`, `250ms` spacing):** `176/200` (`88.0%`), `24 x 429`, `0` 5xx, `0` errors, server `p50=120.8 ms`, **`p95=385.4 ms`**, `p99=516.5 ms`, `max=701.2 ms` (429s are expected `api-global` enforcement under sustained traffic; survival rate `100%`).
+- **Issue #51 Security Triage (`bun audit` on `bc3729d`):** `7` advisories across `5` packages. Full advisory-by-advisory assessment → [docs/audits/issue-51-assessment.md](./audits/issue-51-assessment.md). Direct `apps/{api,engine,web,shared,strategy-core}` `zod` is patched (`4.6.7`, verified in deployed API image `zod@4.6.7`). The only production-reachable affected instance is the Swagger UI theme chain `@scalar/themes/@scalar/types/zod@3.25.76` reachable via `/api-docs`. `cross-spawn`, `minimatch`, `esbuild` are dev/CI/migration-only. `react-router` finding resolved (installed `7.18.8 ≥ 7.18.0`).
 
 ---
 
-## 3. Sprint 29 Closure Matrix (`5/7` Active Tasks `DONE` / `VERIFIED`, `OPEN`)
+## 3. Sprint 29 Closure Matrix (`5/7` Active Tasks `DONE` / `VERIFIED`, **`OPEN`**)
 Sprint 29 remains **OPEN** until all mandatory operational gates pass:
-1. **`S29-F` (Post-Release-B 24-Hour Soak):** `IN_PROGRESS` — `ai-trader-monitor.service` running autonomously on VPS; export after 24h window on Release B + Singapore.
-2. **`S29-G` (Five Exchange Paper-Trading Sessions):** `IN_PROGRESS` (`0/5`) — awaits 5 live IST market sessions (`09:15–15:30 IST`).
-3. **`S30-06` (Issue #51 Security Triage):** Carried in Sprint 30 (`IN_PROGRESS`); `7` advisories triaged (`zod@4.6.7` verified in `api`/`engine`, `6` dev/transitive advisories remaining).
+1. **`S29-F` (Post-Release-B 24-Hour Soak):** `IN_PROGRESS` — pre-Release-A `1,506/1,506` & post-Release-C `69/69` verified; post-Release-B export `116` samples (`~2h`, `0` non-200, `p95=115.2 ms`) exported to [s29f_post_release_b_soak.jsonl](./audits/s29-f/s29f_post_release_b_soak.jsonl); full 24h window completes `2026-12-31T21:13 UTC` (`2027-01-01 02:43 IST`).
+2. **`S29-G` (Five Exchange Paper-Trading Sessions):** `IN_PROGRESS` (`0/5`) — awaits 5 live IST market sessions (`09:15–15:30 IST`); exchange calendar verification pending.
+3. **`S30-06` (Issue #51 Security Triage):** Carried in Sprint 30 (`IN_PROGRESS`); advisory-by-advisory assessment at [docs/audits/issue-51-assessment.md](./audits/issue-51-assessment.md), remediation via overrides + `/api-docs` restriction.

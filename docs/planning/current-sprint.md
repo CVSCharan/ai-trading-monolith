@@ -1,7 +1,8 @@
 # Current Sprint Register (Sprint 29 / Sprint 30)
 
-**Last Updated:** 2026-12-31 03:08 IST
-**Repository `main`:** `bcbbf5d` (PR #56 merged; deployed API `1324462`, deployed Engine `1d8d547`)
+**Last Updated:** 2026-12-31 03:45 IST
+**Repository `main`:** `bc3729d`
+**Deployed Release Manifest:** [docs/releases.json](../releases.json) (API `1324462`, Engine `1d8d547`, Rollback `35c31fc`)
 **Status Vocabulary:** `BACKLOG` | `READY` | `IN_PROGRESS` | `BLOCKED` | `IN_REVIEW` | `VERIFIED` | `DONE`
 
 ---
@@ -15,7 +16,7 @@
 | S29-C | Pin Caddy digest & verify rollback image (`sha256:f81ee6c2c...`) | Eng | `DONE` | S29-B | PR #48 (`93df24c`) |
 | S29-D | VPS runtime qualification & Vercel production cutover (`dpl_8jPQbza1wbdDcngmdmRw9WXc6L33`) | Eng | `DONE` | S29-C | `https://ai-trader.charan-cvs.dev` `HTTP 200` |
 | S29-E | Post-cutover security hardening, CSRF verification & evidence preservation | Eng | `DONE` | S29-D | PR #49 (`fa64adf`) |
-| S29-F | Extended 24h pre-Release-A (`1,506/1,506`), 60m post-Release-C (`69/69`), and post-Release-B 24h soak | Eng | `IN_PROGRESS` | S29-E | Pre-Release-A & post-Release-C `VERIFIED`; post-Release-B 24h export pending |
+| S29-F | Extended 24h pre-Release-A (`1,506/1,506`), 60m post-Release-C (`69/69`), and post-Release-B 24h soak | Eng | `IN_PROGRESS` | S29-E | Pre-Release-A & post-Release-C verified; post-Release-B `116` samples exported [s29f_post_release_b_soak.jsonl](../audits/s29-f/s29f_post_release_b_soak.jsonl) (`~2h`, `0` non-200, `p95=115.2 ms`); 24h completes `2026-12-31T21:13 UTC` |
 | S29-G | Five consecutive IST market-session paper/shadow qualifications (`0/5` completed) | Owner + Eng | `IN_PROGRESS` | S29-F | Pending live market-hours observation (`09:15–15:30 IST`) |
 
 ---
@@ -29,6 +30,6 @@
 | S30-03 | Release C Singapore DB provisioning & cutover (`aged-lab-59772570`, `Groww-AI-Trading-SG-Rehearsal`, PG 18) | Eng | `DONE` | S30-01 | `34` tables, `327` constraints, `87` indexes, `2` triggers, `md5` verified; `SELECT 1 p95=49.09 ms` |
 | S30-04 | Release B API optimization deployment (`sha256:999b93824...`, PR #50) | Eng | `DONE` | S30-03 | Merged `1324462`; 200-req benchmark `p95 <= 234 ms` |
 | S30-05 | Documentation governance, context retrieval & hardened CI validator (`scripts/validate-docs.ts` + tests) | Eng | `DONE` | — | PR #56 (`bcbbf5d`) + validator regression suite |
-| S30-06 | Issue #51 security triage (`7` `bun audit` advisories: `cross-spawn`, `minimatch`, `esbuild`, transitive `zod@3.25.76`) | Eng | `IN_PROGRESS` | — | Direct `api`/`engine` `zod@4.6.7` verified patched; dev/transitive remediation open |
-| S30-07 | Auth reliability retest & deliberate rate-limit verification (`300 req/min` `api-global`) + CSP enforce review | Eng | `IN_PROGRESS` | S30-04 | Paced test `15/15` `HTTP 200`; burst `157/200` (`43 x 429` expected) |
-| S30-08 | UX simplification Phases C+D (`DashboardPage`, `DeskPage`, tabbed `SettingsPage`) | Eng | `READY` | — | Carry-over from Sprint 21 (isolated feature branch) |
+| S30-06 | Issue #51 security triage (`7` `bun audit` advisories: `cross-spawn`, `minimatch`, `esbuild`, Scalar `@scalar/types/zod@3.25.76`) | Eng | `IN_PROGRESS` | — | Advisory-by-advisory assessment at [docs/audits/issue-51-assessment.md](../audits/issue-51-assessment.md); overrides + `/api-docs` restriction remediation pending |
+| S30-07 | Auth reliability retest & deliberate rate-limit verification (`300 req/min` `api-global`) + CSP enforce review | Eng | `IN_PROGRESS` | S30-04 | 200-req paced benchmark: `176/200` `200` (`88.0%`), `24 x 429` (`0` 5xx), `p50=120.8 ms`, `p95=385.4 ms`, `p99=516.5 ms`, `max=701.2 ms` |
+| S30-08 | UX simplification Phases C+D (`DashboardPage`, `DeskPage`, tabbed `SettingsPage`) | Eng | `DONE` | — | Implemented in Sprint 21 (S21-001/002): `InfoTip`, `PageGuide`, `SettingsRail`, 4-tab `SettingsPage`; isolated deferral to next UI PR |

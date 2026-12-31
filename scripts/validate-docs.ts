@@ -153,17 +153,29 @@ export function validateDocs(rootDir: string): string[] {
     }
   }
 
-  // 5. Release version reconciliation across PROJECT_STATUS.md and release-history.md
+  // 5. Release version reconciliation against docs/releases.json manifest
   const statusPath = resolve(rootDir, 'docs/PROJECT_STATUS.md');
   const releaseHistoryPath = resolve(rootDir, 'docs/deployment/release-history.md');
-  if (existsSync(statusPath) && existsSync(releaseHistoryPath)) {
+  const manifestPath = resolve(rootDir, 'docs/releases.json');
+  if (existsSync(statusPath) && existsSync(releaseHistoryPath) && existsSync(manifestPath)) {
     const statusDoc = readFileSync(statusPath, 'utf8');
     const historyDoc = readFileSync(releaseHistoryPath, 'utf8');
-    for (const sha of ['1324462', '1d8d547', '35c31fc']) {
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+      canonicalReleaseCommits?: string[];
+    };
+    const releaseCommits = manifest.canonicalReleaseCommits ?? [];
+    if (releaseCommits.length === 0) {
+      errors.push('docs/releases.json must declare non-empty canonicalReleaseCommits');
+    }
+    for (const sha of releaseCommits) {
       if (!statusDoc.includes(sha) || !historyDoc.includes(sha)) {
-        errors.push(`Release version "${sha}" must be reconciled in both docs/PROJECT_STATUS.md and docs/deployment/release-history.md`);
+        errors.push(
+          `Release version "${sha}" from docs/releases.json must be reconciled in both docs/PROJECT_STATUS.md and docs/deployment/release-history.md`,
+        );
       }
     }
+  } else {
+    errors.push('Missing docs/releases.json canonical release manifest');
   }
 
   return errors;
