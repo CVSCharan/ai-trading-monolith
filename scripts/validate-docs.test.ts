@@ -16,7 +16,7 @@ function createTempDocTree(): string {
     cpSync(src, dst, { recursive: true });
   }
   // Copy referenced directories/files needed by local markdown links
-  for (const extra of ['docs/progress/sprints/sprint-30.md', 'docs/audits/s29-f']) {
+  for (const extra of ['docs/progress/sprints/sprint-30.md', 'docs/audits/s29-f', 'docs/releases.json']) {
     const src = resolve(REPO_ROOT, extra);
     const dst = resolve(dir, extra);
     cpSync(src, dst, { recursive: true });
@@ -79,5 +79,15 @@ describe('validateDocs', () => {
     writeFileSync(handoff, `${content}\npostgresql://neondb_owner:secret@host/db\n`);
     const errors = validateDocs(dir);
     expect(errors.some((e) => e.includes('Potential secret'))).toBe(true);
+  });
+
+  it('reconciles canonical release manifest entries with docs', () => {
+    const dir = createTempDocTree();
+    const manifestPath = resolve(dir, 'docs/releases.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    manifest.canonicalReleaseCommits = [...manifest.canonicalReleaseCommits, 'deadbeef'];
+    writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+    const errors = validateDocs(dir);
+    expect(errors.some((e) => e.includes('deadbeef'))).toBe(true);
   });
 });

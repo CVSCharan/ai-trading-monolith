@@ -17,6 +17,6 @@ Start every new AI agent or engineering session with the **7-Step Context Retrie
 | Layer | Canonical Documents |
 |---|---|
 | **Planning & Backlog** | [ROADMAP.md](ROADMAP.md) · [BACKLOG.md](BACKLOG.md) · [planning/current-sprint.md](planning/current-sprint.md) · [planning/risk-register.md](planning/risk-register.md) · [progress/sprints/sprint-30.md](progress/sprints/sprint-30.md) |
-| **Deployment & Operations** | [deployment/environment-matrix.md](deployment/environment-matrix.md) · [deployment/release-history.md](deployment/release-history.md) |
+| **Deployment & Operations** | [deployment/environment-matrix.md](deployment/environment-matrix.md) · [deployment/release-history.md](deployment/release-history.md) · [releases.json](releases.json) |
 | **Context & History** | [context/latest-handoff.md](context/latest-handoff.md) · [context/execution-log.md](context/execution-log.md) |
 | **Architecture & Audits** | [architecture/](architecture) · [audits/](audits) · [guides/](guides) · [references/](references) |
