@@ -1,8 +1,8 @@
 # Current Sprint Register (Sprint 29 / Sprint 30)
 
-**Last Updated:** 2026-12-31 03:45 IST
-**Repository `main`:** `bc3729d`
-**Deployed Release Manifest:** [docs/releases.json](../releases.json) (API `1324462`, Engine `1d8d547`, Rollback `35c31fc`)
+**Last Updated:** 2027-01-02 06:30 IST
+**Repository `main`:** `cfe7594` (PR #59 merged)
+**Deployed Release Manifest:** [docs/releases.json](../releases.json) (API `1324462`, Engine `1d8d547`, Rollback `35c31fc`) — deployed values unchanged
 **Status Vocabulary:** `BACKLOG` | `READY` | `IN_PROGRESS` | `BLOCKED` | `IN_REVIEW` | `VERIFIED` | `DONE`
 
 ---
@@ -33,3 +33,7 @@
 | S30-06 | Issue #51 security triage (`7` `bun audit` advisories: `cross-spawn`, `minimatch`, `esbuild`, Scalar `@scalar/types/zod@3.25.76`) | Eng | `IN_PROGRESS` | — | Advisory-by-advisory assessment at [docs/audits/issue-51-assessment.md](../audits/issue-51-assessment.md); overrides + `/api-docs` restriction remediation pending |
 | S30-07 | Auth reliability retest & deliberate rate-limit verification (`300 req/min` `api-global`) + CSP enforce review | Eng | `IN_PROGRESS` | S30-04 | 200-req paced benchmark: `176/200` `200` (`88.0%`), `24 x 429` (`0` 5xx), `p50=120.8 ms`, `p95=385.4 ms`, `p99=516.5 ms`, `max=701.2 ms` |
 | S30-08 | UX simplification Phases C+D (`DashboardPage`, `DeskPage`, tabbed `SettingsPage`) | Eng | `DONE` | — | Implemented in Sprint 21 (S21-001/002): `InfoTip`, `PageGuide`, `SettingsRail`, 4-tab `SettingsPage`; isolated deferral to next UI PR |
+| S30-09 | CI runtime qualification & release automation (capability audit → workflow → runtime evidence) | Eng | `IN_PROGRESS` | S30-06 | PR #60 (`docs/s30-09-ci-qualification`, from `cfe7594`); capability audit at [docs/audits/s30-09/README.md](../audits/s30-09/README.md); `.github/workflows/container-qualify.yml` + extended `scripts/smoke-test.ts` with P0 review fixes |
+| S30-09.01 | Workflow capability audit — evidence matrix (existing capabilities vs qualification gates) | Eng | `DONE` | S30-06 | Matrix + source-grounded endpoint/auth/isolation facts at [docs/audits/s30-09/README.md](../audits/s30-09/README.md) (source references at `apps/api/src/index.ts:92,119`, `ws-manager.ts:141-169`, `leader-lock.ts:44-59`, `config.ts:51`) |
+| S30-09.02 | Container qualification workflow proposal + smoke-test extension | Eng | `IN_PROGRESS` | S30-09 | PR #60 — `.github/workflows/container-qualify.yml` (non-silent Trivy policy, full `.bun` dep inventory, isolated CI Postgres schema+seed, leader-lock contention log assert, opt-in `publish_candidate` GHCR push) + extended `scripts/smoke-test.ts`; awaiting protected merge & execution |
+| S30-09.03 | Run isolated container smoke + capture runtime evidence | Eng | `BACKLOG` | S30-09.02 | Pending PR #60 merge and `container-qualify.yml` run results (digests, dep inventory, Trivy scan, resource vs 384m/320m caps); production deployment remains `HOLD` |

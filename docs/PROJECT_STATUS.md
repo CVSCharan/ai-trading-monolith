@@ -1,7 +1,7 @@
 # AI Trader — Verified Project & Production Status
 
-> **Last Reconciled:** `2026-12-31 03:45 IST`
-> **Repository `main`:** `bc3729d`
+> **Last Reconciled:** `2027-01-02 06:30 IST`
+> **Repository `main`:** `cfe7594` (PR #59 merged `2027-01-02 04:15 IST`)
 > **Overall Release Verdict:** **`CONDITIONAL GO`** for paper-trading operations · **`NO-GO`** for live trading.
 
 ---
@@ -38,6 +38,8 @@
 - **Controlled Representative Auth Reliability Retest (`2026-12-31 IST`):** `15/15` paced requests → `HTTP 200` (`100%`, `0` 429, `0` errors; client `p50=304.5 ms`, `p95=3058.5 ms`).
 - **200-Request Paced Auth Benchmark (`2026-12-31 IST`, `250ms` spacing):** `176/200` (`88.0%`), `24 x 429`, `0` 5xx, `0` errors, server `p50=120.8 ms`, **`p95=385.4 ms`**, `p99=516.5 ms`, `max=701.2 ms` (429s are expected `api-global` enforcement under sustained traffic; survival rate `100%`).
 - **Issue #51 Security Triage (`bun audit` on `bc3729d`):** `7` advisories across `5` packages. Full advisory-by-advisory assessment → [docs/audits/issue-51-assessment.md](./audits/issue-51-assessment.md). Direct `apps/{api,engine,web,shared,strategy-core}` `zod` is patched (`4.6.7`, verified in deployed API image `zod@4.6.7`). The only production-reachable affected instance is the Swagger UI theme chain `@scalar/themes/@scalar/types/zod@3.25.76` reachable via `/api-docs`. `cross-spawn`, `minimatch`, `esbuild` are dev/CI/migration-only. `react-router` finding resolved (installed `7.18.8 ≥ 7.18.0`).
+- **Issue #51 Remediation Merged (`cfe7594`, PR #59, `2027-01-02 04:15 IST`):** reduced `package.json` overrides to only `ws@^8.23.4` + `js-yaml@^4.3.3` (production `ws`/`js-yaml` DoS + dev advisories). CI #281 + engine/api image publish #19 (`ghcr.io/cvscharan/ai-trader-{api,engine}`, tags `:latest` and `:<sha>`) SUCCESS. **Deployment of the remediated images NOT yet performed** — qualification (S30-09) and release gates still `HOLD`.
+- **S30-09 CI Runtime Qualification (audit):** evidence matrix at [docs/audits/s30-09/README.md](./audits/s30-09/README.md) — source gates automated; **container gates missing** (digest verification, runtime dep inventory, container CVE scan, in-container smoke, leadership isolation, resource measurement). Opened PR #60 (`docs/s30-09-ci-qualification`) with proposed additive workflow `.github/workflows/container-qualify.yml` + extended `scripts/smoke-test.ts` — `10/10` CI PASS, `MERGEABLE` `CLEAN`. Production deployment `HOLD` until isolated container evidence passes.
 
 ---
 
