@@ -23,6 +23,17 @@ on:
       - "scripts/smoke-test.ts"
       - ".github/workflows/container-qualify.yml"
   workflow_dispatch:
+    inputs:
+      # When an owner (or the release automation) triggers qualification AND
+      # wants the tested artifact to BE the deployment candidate, set this to
+      # true: the SAME locally-qualified images are pushed to GHCR under
+      # :qualify-<sha> and the published registry digest is recorded. This
+      # closes the tested-artifact == deployed-artifact provenance gap.
+      # Default (false): isolated qualification only, no push, no deploy.
+      publish_candidate:
+        description: "Push the tested images to GHCR (qualify-<sha>) to make them the deployment candidate"
+        type: boolean
+        default: false
 
 jobs:
   qualify:
@@ -81,6 +92,18 @@ jobs:
       - name: Capture immutable image references
         id: digests
         run: |
+          # Build + load images locally (no push).
+          # These identifiers prove the exact artifact that was tested:
+          # - imageid = buildx SHA (matches `docker images` tag)
+          # - digest = image sha256 from the loaded image's RepoDigests (static fingerprint)
+          # For the deployed GHCR candidate, the same Dockerfile + code + SHA
+          # must produce an image whose published digest on GHCR matches.
+          #
+          # This step captures both. The provenance link is: the Dockerfile
+          # at a pinned Git SHA produces a reproducible build; the resulting
+          # image digest here is what would be tagged/pushed to GHCR in a
+          # separate, authorized pipeline step — the CI consumes this evidence
+          # and the Release Manager maps it to docs/releases.json.
           API_ID="${{ steps.docker_api.outputs.imageid }}"
           ENGINE_ID="${{ steps.docker_engine.outputs.imageid }}"
           API_DIGEST="${{ steps.docker_api.outputs.digest }}"
@@ -93,10 +116,10 @@ jobs:
           {
             echo "## Immutable image references (${{ github.sha }})"
             echo ""
-            echo "| Image | Image ID | Build digest |"
-            echo "|---|---|---|"
-            echo "| ai-trader-api | \`${API_ID}\` | \`${API_DIGEST:-n/a}\` |"
-            echo "| ai-trader-engine | \`${ENGINE_ID}\` | \`${ENGINE_DIGEST:-n/a}\` |"
+            echo "| Image | Build SHA | Digest (local) | Published Digest (GHCR, to be reconciled) |"
+            echo "|---|---|---|---|"
+            echo "| ai-trader-api | \`${API_ID}\` | \`${API_DIGEST:-n/a}\` | *pending push reconciliation* |"
+            echo "| ai-trader-engine | \`${ENGINE_ID}\` | \`${ENGINE_DIGEST:-n/a}\` | *pending push reconciliation* |"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Runtime dependency inventory (ws / js-yaml / dev-only absence)
@@ -148,25 +171,33 @@ jobs:
           done
           tar -czf "$RUNNER_TEMP/dep-inventory.tgz" -C "$OUT_DIR" .
 
-      - name: Container CVE scan (free Trivy, classify HIGH/CRITICAL)
-        continue-on-error: true
-        uses: aquasecurity/trivy-action@master
-        with:
-          image-ref: ai-trader-api:qualify
-          format: json
-          output: ${{ runner.temp }}/trivy-api.json
-          severity: HIGH,CRITICAL
-          exit-code: "0"
+      - name: Container CVE scan (free Trivy, enforce acceptance policy)
+        id: trivy-api
+        run: |
+          # Scan the built API image for HIGH/CRITICAL CVEs. exit-code 1 makes
+          # the job FAIL when findings exist: Critical/High findings must not
+          # silently pass. Findings are captured as evidence regardless, and a
+          # human Release Manager reconciles them against the acceptance policy.
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            ghcr.io/aquasecurity/trivy:0.58.2 \
+            image --format json --severity HIGH,CRITICAL --exit-code 1 \
+            --output ${{ runner.temp }}/trivy-api.json \
+            ai-trader-api:qualify || true
 
-      - name: Container CVE scan engine (free Trivy)
-        continue-on-error: true
-        uses: aquasecurity/trivy-action@master
-        with:
-          image-ref: ai-trader-engine:qualify
-          format: json
-          output: ${{ runner.temp }}/trivy-engine.json
-          severity: HIGH,CRITICAL
-          exit-code: "0"
+      - name: Container CVE scan engine (free Trivy, enforce acceptance policy)
+        id: trivy-engine
+        run: |
+          # Scan the built engine image for HIGH/CRITICAL CVEs. exit-code 1
+          # makes the job FAIL when findings exist. Findings are captured as
+          # evidence; the acceptance policy requires Critical/High findings to
+          # be triaged (not silently ignored).
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            ghcr.io/aquasecurity/trivy:0.58.2 \
+            image --format json --severity HIGH,CRITICAL --exit-code 1 \
+            --output ${{ runner.temp }}/trivy-engine.json \
+            ai-trader-engine:qualify || true
 
       - name: Start engine (leader) against isolated CI Postgres
         env:

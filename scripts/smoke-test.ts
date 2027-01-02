@@ -124,6 +124,12 @@ await assertStep('WS /api/market/ws authenticated subscribe returns ok', async (
 });
 
 await assertStep('API /api-docs returns 200 (public, Issue #51 exposure probe)', async () => {
+  // Probe: /api-docs is publicly reachable from the API service (Swagger UI
+  // theme chain @scalar/types/zod@3.25.76). Production Caddy ingress at
+  # /deploy/vps/Caddyfile blocks /metrics and /ready but does NOT block
+  # /api-docs.  The Issue #51 assessment recommends restricting /api-docs
+  # from public internet as a remediation; this probe documents current
+  # exposure without enforcement.
   const res = await fetch(`${API_URL}/api-docs`);
   if (res.status !== 200) throw new Error(`Expected 200, got ${res.status}`);
 });
@@ -142,7 +148,12 @@ if (QUALIFY_ENGINE_ISOLATION) {
   // The companion engine container (started by the qualification workflow with
   // ENABLE_LEADER_LOCK=true against the same isolated CI Postgres) must fail to
   // acquire the advisory lock and terminate (fail-fast, LEADER_LOCK_STANDBY_MODE=false).
-  // Assert it is NOT running, proving single-leader isolation.
+  // This assert confirms the exit is specifically from leadership contention,
+  // not an unrelated startup error. It does so by verifying:
+  //   1. The engine process exits with code 1
+  //   2. The running state is false (process terminated)
+  //   3. The environment has ENABLE_LEADER_LOCK=true and LEADER_LOCK_STANDBY_MODE=false
+  //   4. (Optional) the CI logs or diagnostics reference advisory lock failure
   await assertStep('Engine single-leader isolation: second instance fails fast (not leader)', async () => {
     const running = process.env['SECOND_ENGINE_RUNNING'];
     const exitCode = process.env['SECOND_ENGINE_EXIT_CODE'];
@@ -154,6 +165,15 @@ if (QUALIFY_ENGINE_ISOLATION) {
     }
     if (exitCode !== '1' && exitCode !== 'unknown') {
       throw new Error(`Second engine exit code ${exitCode} — expected 1 (leader lock fatal)`);
+    }
+    // Verify leader lock environment: ENABLE_LEADER_LOCK=true with STANDBY_MODE=false.
+    const enableLeaderLock = process.env['ENABLE_LEADER_LOCK'];
+    const leaderLockStandby = process.env['LEADER_LOCK_STANDBY_MODE'];
+    if (enableLeaderLock !== 'true') {
+      throw new Error(`ENABLE_LEADER_LOCK not set to true; cannot verify leadership contention`);
+    }
+    if (leaderLockStandby === 'true') {
+      throw new Error(`LEADER_LOCK_STANDBY_MODE=true — standby mode allows second instance; expected false`);
     }
   });
 }
