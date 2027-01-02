@@ -126,10 +126,10 @@ await assertStep('WS /api/market/ws authenticated subscribe returns ok', async (
 await assertStep('API /api-docs returns 200 (public, Issue #51 exposure probe)', async () => {
   // Probe: /api-docs is publicly reachable from the API service (Swagger UI
   // theme chain @scalar/types/zod@3.25.76). Production Caddy ingress at
-  # /deploy/vps/Caddyfile blocks /metrics and /ready but does NOT block
-  # /api-docs.  The Issue #51 assessment recommends restricting /api-docs
-  # from public internet as a remediation; this probe documents current
-  # exposure without enforcement.
+  // /deploy/vps/Caddyfile blocks /metrics and /ready but does NOT block
+  // /api-docs.  The Issue #51 assessment recommends restricting /api-docs
+  // from public internet as a remediation; this probe documents current
+  // exposure without enforcement.
   const res = await fetch(`${API_URL}/api-docs`);
   if (res.status !== 200) throw new Error(`Expected 200, got ${res.status}`);
 });
