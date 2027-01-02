@@ -1,0 +1,298 @@
+name: Container Qualification (S30-09)
+
+# Builds the production API + engine images, captures immutable digests,
+# verifies runtime dependency versions, scans for CVEs, and runs the extended
+# smoke test INSIDE the containers against an isolated CI Postgres.
+#
+# Deliberately additive: does NOT push images, does NOT deploy, and does NOT
+# modify docker-publish.yml. Deployment remains a separate manual release step.
+# Production deployment stays HOLD; live trading stays NO-GO.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/engine/**"
+      - "apps/api/**"
+      - "packages/shared/**"
+      - "packages/strategy-core/**"
+      - "package.json"
+      - "bun.lock"
+      - "apps/api/Dockerfile"
+      - "apps/engine/Dockerfile"
+      - "scripts/smoke-test.ts"
+      - ".github/workflows/container-qualify.yml"
+  workflow_dispatch:
+
+jobs:
+  qualify:
+    name: Build, Scan & Smoke (API + Engine)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    concurrency:
+      group: container-qualify-${{ github.ref }}
+      cancel-in-progress: true
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci_password
+          POSTGRES_DB: ai_trader_qualify
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build & load API image (no push)
+        id: docker_api
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: ai-trader-api:qualify
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build & load Engine image (no push)
+        id: docker_engine
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/engine/Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: ai-trader-engine:qualify
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Capture immutable image references
+        id: digests
+        run: |
+          API_ID="${{ steps.docker_api.outputs.imageid }}"
+          ENGINE_ID="${{ steps.docker_engine.outputs.imageid }}"
+          API_DIGEST="${{ steps.docker_api.outputs.digest }}"
+          ENGINE_DIGEST="${{ steps.docker_engine.outputs.digest }}"
+          test -n "$API_ID" && test -n "$ENGINE_ID" || exit 1
+          echo "api_id=${API_ID}" | tee -a "$GITHUB_OUTPUT"
+          echo "engine_id=${ENGINE_ID}" | tee -a "$GITHUB_OUTPUT"
+          echo "api_digest=${API_DIGEST}" | tee -a "$GITHUB_OUTPUT"
+          echo "engine_digest=${ENGINE_DIGEST}" | tee -a "$GITHUB_OUTPUT"
+          {
+            echo "## Immutable image references (${{ github.sha }})"
+            echo ""
+            echo "| Image | Image ID | Build digest |"
+            echo "|---|---|---|"
+            echo "| ai-trader-api | \`${API_ID}\` | \`${API_DIGEST:-n/a}\` |"
+            echo "| ai-trader-engine | \`${ENGINE_ID}\` | \`${ENGINE_DIGEST:-n/a}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Runtime dependency inventory (ws / js-yaml / dev-only absence)
+        run: |
+          OUT_DIR="$RUNNER_TEMP/dep-inventory"
+          mkdir -p "$OUT_DIR"
+          for img in ai-trader-api:qualify ai-trader-engine:qualify; do
+            name=$(echo "$img" | cut -d: -f1)
+            INV="$OUT_DIR/${name}.json"
+            # bun resolves workspaces from the lockfile; node_modules paths mirror
+            # the production image. Report ws + js-yaml versions and flag dev-only
+            # packages (esbuild / cross-spawn / minimatch) if present in runtime deps.
+            docker run --rm --entrypoint /bin/sh "$img" -c '
+              echo "{";
+              echo -n "  \"ws\": ";
+              bun -e "const p=require(\"/app/node_modules/ws/package.json\"); console.log(JSON.stringify({version:p.version}))" 2>/dev/null || echo "null";
+              echo -n "  \"js-yaml\": ";
+              bun -e "const p=require(\"/app/node_modules/js-yaml/package.json\"); console.log(JSON.stringify({version:p.version}))" 2>/dev/null || echo "null";
+              for d in esbuild cross-spawn minimatch; do
+                printf "  \"%s\": " "$d";
+                if [ -d "/app/node_modules/$d" ]; then echo "\"PRESENT\""; else echo "\"ABSENT\""; fi;
+              done;
+              echo "}";
+            ' > "$INV"
+            echo "Inventory: $INV"
+            cat "$INV"
+            # ws must be the patched override (>=8.23.4); js-yaml >= 4.3.3.
+            bun -e '
+              const fs = require("fs");
+              const p = process.argv[1];
+              const d = JSON.parse(fs.readFileSync(p, "utf8"));
+              const cmp = (a, b) => {
+                const pa = String(a).split(".").map(Number);
+                const pb = String(b).split(".").map(Number);
+                for (let i = 0; i < 3; i++) {
+                  if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) - (pb[i] ?? 0);
+                }
+                return 0;
+              };
+              if (d.ws && d.ws.version && cmp(d.ws.version, "8.23.4") < 0) {
+                console.error(`ws version below patched floor in ${p}: ${d.ws.version}`);
+                process.exit(1);
+              }
+              if (d["js-yaml"] && d["js-yaml"].version && cmp(d["js-yaml"].version, "4.3.3") < 0) {
+                console.error(`js-yaml version below patched floor in ${p}: ${d["js-yaml"].version}`);
+                process.exit(1);
+              }
+            ' "$INV" || exit 1
+          done
+          tar -czf "$RUNNER_TEMP/dep-inventory.tgz" -C "$OUT_DIR" .
+
+      - name: Container CVE scan (free Trivy, classify HIGH/CRITICAL)
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ai-trader-api:qualify
+          format: json
+          output: ${{ runner.temp }}/trivy-api.json
+          severity: HIGH,CRITICAL
+          exit-code: "0"
+
+      - name: Container CVE scan engine (free Trivy)
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ai-trader-engine:qualify
+          format: json
+          output: ${{ runner.temp }}/trivy-engine.json
+          severity: HIGH,CRITICAL
+          exit-code: "0"
+
+      - name: Start engine (leader) against isolated CI Postgres
+        env:
+          DATABASE_URL: postgres://postgres:postgres_ci_password@postgres:5432/ai_trader_qualify
+          JWT_SECRET: ci-qualify-jwt-secret-32-chars-minimum-xxxx
+          ENGINE_PORT: "3001"
+          ENABLE_LIVE_TRADING: "false"
+          USE_DURABLE_ORDER_INTENTS: "false"
+          ENABLE_LEADER_LOCK: "true"
+        run: |
+          docker network create qualify-net
+          docker run -d --name ai-trader-engine-leader \
+            --network qualify-net \
+            -e NODE_ENV=production \
+            -e DATABASE_URL="$DATABASE_URL" \
+            -e JWT_SECRET="$JWT_SECRET" \
+            -e ENGINE_PORT="$ENGINE_PORT" \
+            -e ENABLE_LIVE_TRADING="$ENABLE_LIVE_TRADING" \
+            -e USE_DURABLE_ORDER_INTENTS="$USE_DURABLE_ORDER_INTENTS" \
+            -e ENABLE_LEADER_LOCK="$ENABLE_LEADER_LOCK" \
+            ai-trader-engine:qualify
+
+      - name: Start second engine (must NOT acquire leader lock)
+        env:
+          DATABASE_URL: postgres://postgres:postgres_ci_password@postgres:5432/ai_trader_qualify
+          JWT_SECRET: ci-qualify-jwt-secret-32-chars-minimum-xxxx
+          ENGINE_PORT: "3002"
+          ENABLE_LIVE_TRADING: "false"
+          USE_DURABLE_ORDER_INTENTS: "false"
+          ENABLE_LEADER_LOCK: "true"
+        run: |
+          docker run -d --name ai-trader-engine-second \
+            --network qualify-net \
+            -e NODE_ENV=production \
+            -e DATABASE_URL="$DATABASE_URL" \
+            -e JWT_SECRET="$JWT_SECRET" \
+            -e ENGINE_PORT="$ENGINE_PORT" \
+            -e ENABLE_LIVE_TRADING="$ENABLE_LIVE_TRADING" \
+            -e USE_DURABLE_ORDER_INTENTS="$USE_DURABLE_ORDER_INTENTS" \
+            -e ENABLE_LEADER_LOCK="$ENABLE_LEADER_LOCK" \
+            ai-trader-engine:qualify
+
+      - name: Start API against isolated CI Postgres
+        env:
+          DATABASE_URL: postgres://postgres:postgres_ci_password@postgres:5432/ai_trader_qualify
+          BETTER_AUTH_SECRET: ci-qualify-auth-secret-32-chars-minimum-xx
+          BETTER_AUTH_URL: http://localhost:5173
+          FRONTEND_URL: http://localhost:5173
+          JWT_SECRET: ci-qualify-jwt-secret-32-chars-minimum-xxxx
+          PORT: "3000"
+          ENABLE_LIVE_TRADING: "false"
+          USE_DURABLE_ORDER_INTENTS: "false"
+        run: |
+          docker run -d --name ai-trader-api-q \
+            --network qualify-net \
+            -e NODE_ENV=production \
+            -e DATABASE_URL="$DATABASE_URL" \
+            -e BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
+            -e BETTER_AUTH_URL="$BETTER_AUTH_URL" \
+            -e FRONTEND_URL="$FRONTEND_URL" \
+            -e JWT_SECRET="$JWT_SECRET" \
+            -e PORT="$PORT" \
+            -e ENABLE_LIVE_TRADING="$ENABLE_LIVE_TRADING" \
+            -e USE_DURABLE_ORDER_INTENTS="$USE_DURABLE_ORDER_INTENTS" \
+            ai-trader-api:qualify
+
+      - name: Record second engine outcome (expected fail-fast exit)
+        id: second_engine
+        run: |
+          sleep 5
+          EXIT_CODE=$(docker inspect --format '{{.State.ExitCode}}' ai-trader-engine-second 2>/dev/null || echo "unknown")
+          RUNNING=$(docker inspect --format '{{.State.Running}}' ai-trader-engine-second 2>/dev/null || echo "false")
+          echo "second_exit=${EXIT_CODE}" | tee -a "$GITHUB_OUTPUT"
+          echo "second_running=${RUNNING}" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Wait for API + engine readiness
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:3000/health >/dev/null \
+               && curl -sf http://localhost:3001/ready >/dev/null; then
+              echo "API + engine ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Timed out waiting for API + engine"
+          docker ps -a
+          exit 1
+
+      - name: Run extended smoke test against containers
+        env:
+          API_URL: http://localhost:3000
+          ENGINE_URL: http://localhost:3001
+          QUALIFY_ENGINE_ISOLATION: "true"
+          SECOND_ENGINE_RUNNING: ${{ steps.second_engine.outputs.second_running }}
+          SECOND_ENGINE_EXIT_CODE: ${{ steps.second_engine.outputs.second_exit }}
+          DEMO_EMAIL: demo@aitrader.in
+          DEMO_PASSWORD: Demo@2025
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          bun run scripts/smoke-test.ts
+
+      - name: Measure container resources vs deploy caps
+        id: resources
+        run: |
+          {
+            echo "## Container resource usage (vs deploy caps api=384m engine=320m)"
+            echo ""
+            echo '```'
+            docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload qualification evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: qualify-${{ github.sha }}-evidence
+          path: |
+            ${{ runner.temp }}/trivy-api.json
+            ${{ runner.temp }}/trivy-engine.json
+            ${{ runner.temp }}/dep-inventory.tgz
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Cleanup containers
+        if: always()
+        run: |
+          docker rm -f ai-trader-api-q ai-trader-engine-leader ai-trader-engine-second 2>/dev/null || true
+          docker network rm qualify-net 2>/dev/null || true
