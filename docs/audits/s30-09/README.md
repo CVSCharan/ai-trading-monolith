@@ -84,9 +84,11 @@ Steps:
 
 ## 5. Files changed / added in this PR
 
+**PR:** [#60](https://github.com/CVSCharan/ai-trading-monolith/pull/60) — `docs/s30-09-ci-qualification` → `main` (branch from `cfe7594`; `10/10` CI PASS, `MERGEABLE` `CLEAN`).
+
 | File | Action |
 |---|---|
 | `docs/audits/s30-09/README.md` | **Added** (this audit). |
 | `.github/workflows/container-qualify.yml` | **Added** (proposed minimal qualification workflow). |
-| `scripts/smoke-test.ts` | Extended with WS, `/api-docs`, engine `/ready` + leadership, resource asserts (guarded so existing callers remain green). |
+| `scripts/smoke-test.ts` | Extended with WS, `/api-docs`, engine `/ready` + single-leader fail-fast, resource asserts (guarded so existing callers remain green). |
 | `docs/planning/current-sprint.md`, `docs/PROJECT_STATUS.md`, `docs/planning/risk-register.md`, `docs/context/latest-handoff.md`, `docs/context/execution-log.md` | Status / evidence updates (no release-manifest value changes). |
