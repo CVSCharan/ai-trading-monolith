@@ -39,8 +39,10 @@ jobs:
   qualify:
     name: Build, Scan & Smoke (API + Engine)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
+      packages: write
     concurrency:
       group: container-qualify-${{ github.ref }}
       cancel-in-progress: true
@@ -122,31 +124,47 @@ jobs:
             echo "| ai-trader-engine | \`${ENGINE_ID}\` | \`${ENGINE_DIGEST:-n/a}\` | *pending push reconciliation* |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Runtime dependency inventory (ws / js-yaml / dev-only absence)
+      - name: Runtime dependency inventory (all installed copies of ws / js-yaml / zod + dev-only absence)
         run: |
           OUT_DIR="$RUNNER_TEMP/dep-inventory"
           mkdir -p "$OUT_DIR"
           for img in ai-trader-api:qualify ai-trader-engine:qualify; do
             name=$(echo "$img" | cut -d: -f1)
             INV="$OUT_DIR/${name}.json"
-            # bun resolves workspaces from the lockfile; node_modules paths mirror
-            # the production image. Report ws + js-yaml versions and flag dev-only
-            # packages (esbuild / cross-spawn / minimatch) if present in runtime deps.
             docker run --rm --entrypoint /bin/sh "$img" -c '
-              echo "{";
-              echo -n "  \"ws\": ";
-              bun -e "const p=require(\"/app/node_modules/ws/package.json\"); console.log(JSON.stringify({version:p.version}))" 2>/dev/null || echo "null";
-              echo -n "  \"js-yaml\": ";
-              bun -e "const p=require(\"/app/node_modules/js-yaml/package.json\"); console.log(JSON.stringify({version:p.version}))" 2>/dev/null || echo "null";
-              for d in esbuild cross-spawn minimatch; do
-                printf "  \"%s\": " "$d";
-                if [ -d "/app/node_modules/$d" ]; then echo "\"PRESENT\""; else echo "\"ABSENT\""; fi;
-              done;
-              echo "}";
+              bun -e "
+                const fs = require(\"fs\");
+                const path = require(\"path\");
+                const scan = (pkg) => {
+                  const found = [];
+                  const direct = path.join(\"/app/node_modules\", pkg, \"package.json\");
+                  if (fs.existsSync(direct)) {
+                    found.push({ path: direct, version: JSON.parse(fs.readFileSync(direct, \"utf8\")).version });
+                  }
+                  const bunDir = \"/app/node_modules/.bun\";
+                  if (fs.existsSync(bunDir)) {
+                    for (const entry of fs.readdirSync(bunDir)) {
+                      if (!entry.startsWith(pkg + \"@\") && !entry.startsWith(pkg.replace(\"/\", \"+\") + \"@\")) continue;
+                      const p = path.join(bunDir, entry, \"node_modules\", pkg, \"package.json\");
+                      if (fs.existsSync(p)) {
+                        found.push({ path: p, version: JSON.parse(fs.readFileSync(p, \"utf8\")).version });
+                      }
+                    }
+                  }
+                  return found;
+                };
+                console.log(JSON.stringify({
+                  ws: scan(\"ws\"),
+                  \"js-yaml\": scan(\"js-yaml\"),
+                  zod: scan(\"zod\"),
+                  esbuild: scan(\"esbuild\"),
+                  \"cross-spawn\": scan(\"cross-spawn\"),
+                  minimatch: scan(\"minimatch\")
+                }, null, 2));
+              "
             ' > "$INV"
             echo "Inventory: $INV"
             cat "$INV"
-            # ws must be the patched override (>=8.23.4); js-yaml >= 4.3.3.
             bun -e '
               const fs = require("fs");
               const p = process.argv[1];
@@ -159,58 +177,88 @@ jobs:
                 }
                 return 0;
               };
-              if (d.ws && d.ws.version && cmp(d.ws.version, "8.23.4") < 0) {
-                console.error(`ws version below patched floor in ${p}: ${d.ws.version}`);
-                process.exit(1);
+              for (const entry of (d.ws ?? [])) {
+                if (cmp(entry.version, "8.23.4") < 0) {
+                  console.error(`ws version below patched floor in ${p} (${entry.path}): ${entry.version}`);
+                  process.exit(1);
+                }
               }
-              if (d["js-yaml"] && d["js-yaml"].version && cmp(d["js-yaml"].version, "4.3.3") < 0) {
-                console.error(`js-yaml version below patched floor in ${p}: ${d["js-yaml"].version}`);
-                process.exit(1);
+              for (const entry of (d["js-yaml"] ?? [])) {
+                if (cmp(entry.version, "4.3.3") < 0) {
+                  console.error(`js-yaml version below patched floor in ${p} (${entry.path}): ${entry.version}`);
+                  process.exit(1);
+                }
               }
             ' "$INV" || exit 1
           done
           tar -czf "$RUNNER_TEMP/dep-inventory.tgz" -C "$OUT_DIR" .
 
-      - name: Container CVE scan (free Trivy, enforce acceptance policy)
-        id: trivy-api
+      - name: Container CVE scan API (free Trivy, non-silent policy)
+        id: trivy_api
         run: |
-          # Scan the built API image for HIGH/CRITICAL CVEs. exit-code 1 makes
-          # the job FAIL when findings exist: Critical/High findings must not
-          # silently pass. Findings are captured as evidence regardless, and a
-          # human Release Manager reconciles them against the acceptance policy.
+          # Mount runner.temp so Trivy writes JSON directly to the host runner.
+          # Capture exit code; do NOT silently ignore findings. Evidence is
+          # uploaded with if: always() and the policy gate below fails the job
+          # if any HIGH/CRITICAL CVE is found (unless explicitly waived).
+          set +e
           docker run --rm \
             -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "${{ runner.temp }}:/out" \
             ghcr.io/aquasecurity/trivy:0.58.2 \
             image --format json --severity HIGH,CRITICAL --exit-code 1 \
-            --output ${{ runner.temp }}/trivy-api.json \
-            ai-trader-api:qualify || true
+            --output /out/trivy-api.json \
+            ai-trader-api:qualify
+          TRIVY_API_EXIT=$?
+          set -e
+          echo "exit_code=${TRIVY_API_EXIT}" >> "$GITHUB_OUTPUT"
 
-      - name: Container CVE scan engine (free Trivy, enforce acceptance policy)
-        id: trivy-engine
+      - name: Container CVE scan Engine (free Trivy, non-silent policy)
+        id: trivy_engine
         run: |
-          # Scan the built engine image for HIGH/CRITICAL CVEs. exit-code 1
-          # makes the job FAIL when findings exist. Findings are captured as
-          # evidence; the acceptance policy requires Critical/High findings to
-          # be triaged (not silently ignored).
+          set +e
           docker run --rm \
             -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "${{ runner.temp }}:/out" \
             ghcr.io/aquasecurity/trivy:0.58.2 \
             image --format json --severity HIGH,CRITICAL --exit-code 1 \
-            --output ${{ runner.temp }}/trivy-engine.json \
-            ai-trader-engine:qualify || true
+            --output /out/trivy-engine.json \
+            ai-trader-engine:qualify
+          TRIVY_ENGINE_EXIT=$?
+          set -e
+          echo "exit_code=${TRIVY_ENGINE_EXIT}" >> "$GITHUB_OUTPUT"
+
+      - name: Enforce vulnerability acceptance policy (fail on HIGH/CRITICAL)
+        run: |
+          API_EXIT="${{ steps.trivy_api.outputs.exit_code }}"
+          ENG_EXIT="${{ steps.trivy_engine.outputs.exit_code }}"
+          echo "Trivy exit codes -> API=${API_EXIT}, Engine=${ENG_EXIT}"
+          if [ "$API_EXIT" != "0" ] || [ "$ENG_EXIT" != "0" ]; then
+            echo "::error::HIGH/CRITICAL CVEs detected by Trivy (API=${API_EXIT}, Engine=${ENG_EXIT}). Review trivy-*.json artifact; Critical/High findings cannot silently pass."
+            exit 1
+          fi
+
+      - name: Push Drizzle schema & seed isolated CI Postgres
+        env:
+          DATABASE_URL: postgres://postgres:postgres_ci_password@localhost:5432/ai_trader_qualify
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          cd apps/api
+          bunx drizzle-kit push --force
+          bun run src/db/seed.ts
 
       - name: Start engine (leader) against isolated CI Postgres
         env:
-          DATABASE_URL: postgres://postgres:postgres_ci_password@postgres:5432/ai_trader_qualify
+          DATABASE_URL: postgres://postgres:postgres_ci_password@host.docker.internal:5432/ai_trader_qualify
           JWT_SECRET: ci-qualify-jwt-secret-32-chars-minimum-xxxx
           ENGINE_PORT: "3001"
           ENABLE_LIVE_TRADING: "false"
           USE_DURABLE_ORDER_INTENTS: "false"
           ENABLE_LEADER_LOCK: "true"
+          LEADER_LOCK_STANDBY_MODE: "false"
         run: |
-          docker network create qualify-net
           docker run -d --name ai-trader-engine-leader \
-            --network qualify-net \
+            --add-host=host.docker.internal:host-gateway \
+            -p 3001:3001 \
             -e NODE_ENV=production \
             -e DATABASE_URL="$DATABASE_URL" \
             -e JWT_SECRET="$JWT_SECRET" \
@@ -218,19 +266,34 @@ jobs:
             -e ENABLE_LIVE_TRADING="$ENABLE_LIVE_TRADING" \
             -e USE_DURABLE_ORDER_INTENTS="$USE_DURABLE_ORDER_INTENTS" \
             -e ENABLE_LEADER_LOCK="$ENABLE_LEADER_LOCK" \
+            -e LEADER_LOCK_STANDBY_MODE="$LEADER_LOCK_STANDBY_MODE" \
             ai-trader-engine:qualify
 
-      - name: Start second engine (must NOT acquire leader lock)
+      - name: Wait for first engine to acquire leadership before starting second
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:3001/ready >/dev/null; then
+              echo "First engine is ready and holds leader lock"
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs ai-trader-engine-leader || true
+          exit 1
+
+      - name: Start second engine (must fail-fast on leader lock contention)
         env:
-          DATABASE_URL: postgres://postgres:postgres_ci_password@postgres:5432/ai_trader_qualify
+          DATABASE_URL: postgres://postgres:postgres_ci_password@host.docker.internal:5432/ai_trader_qualify
           JWT_SECRET: ci-qualify-jwt-secret-32-chars-minimum-xxxx
           ENGINE_PORT: "3002"
           ENABLE_LIVE_TRADING: "false"
           USE_DURABLE_ORDER_INTENTS: "false"
           ENABLE_LEADER_LOCK: "true"
+          LEADER_LOCK_STANDBY_MODE: "false"
         run: |
           docker run -d --name ai-trader-engine-second \
-            --network qualify-net \
+            --add-host=host.docker.internal:host-gateway \
+            -p 3002:3002 \
             -e NODE_ENV=production \
             -e DATABASE_URL="$DATABASE_URL" \
             -e JWT_SECRET="$JWT_SECRET" \
@@ -238,11 +301,12 @@ jobs:
             -e ENABLE_LIVE_TRADING="$ENABLE_LIVE_TRADING" \
             -e USE_DURABLE_ORDER_INTENTS="$USE_DURABLE_ORDER_INTENTS" \
             -e ENABLE_LEADER_LOCK="$ENABLE_LEADER_LOCK" \
+            -e LEADER_LOCK_STANDBY_MODE="$LEADER_LOCK_STANDBY_MODE" \
             ai-trader-engine:qualify
 
       - name: Start API against isolated CI Postgres
         env:
-          DATABASE_URL: postgres://postgres:postgres_ci_password@postgres:5432/ai_trader_qualify
+          DATABASE_URL: postgres://postgres:postgres_ci_password@host.docker.internal:5432/ai_trader_qualify
           BETTER_AUTH_SECRET: ci-qualify-auth-secret-32-chars-minimum-xx
           BETTER_AUTH_URL: http://localhost:5173
           FRONTEND_URL: http://localhost:5173
@@ -252,7 +316,8 @@ jobs:
           USE_DURABLE_ORDER_INTENTS: "false"
         run: |
           docker run -d --name ai-trader-api-q \
-            --network qualify-net \
+            --add-host=host.docker.internal:host-gateway \
+            -p 3000:3000 \
             -e NODE_ENV=production \
             -e DATABASE_URL="$DATABASE_URL" \
             -e BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
@@ -264,12 +329,18 @@ jobs:
             -e USE_DURABLE_ORDER_INTENTS="$USE_DURABLE_ORDER_INTENTS" \
             ai-trader-api:qualify
 
-      - name: Record second engine outcome (expected fail-fast exit)
+      - name: Record second engine outcome (expected fail-fast leader contention)
         id: second_engine
         run: |
           sleep 5
           EXIT_CODE=$(docker inspect --format '{{.State.ExitCode}}' ai-trader-engine-second 2>/dev/null || echo "unknown")
           RUNNING=$(docker inspect --format '{{.State.Running}}' ai-trader-engine-second 2>/dev/null || echo "false")
+          docker logs ai-trader-engine-second > "${{ runner.temp }}/second-engine.log" 2>&1 || true
+          cat "${{ runner.temp }}/second-engine.log"
+          grep -q "Split-brain disaster prevention triggered" "${{ runner.temp }}/second-engine.log" || {
+            echo "::error::Second engine did not log split-brain leader-lock contention"
+            exit 1
+          }
           echo "second_exit=${EXIT_CODE}" | tee -a "$GITHUB_OUTPUT"
           echo "second_running=${RUNNING}" | tee -a "$GITHUB_OUTPUT"
 
@@ -285,6 +356,8 @@ jobs:
           done
           echo "Timed out waiting for API + engine"
           docker ps -a
+          docker logs ai-trader-api-q || true
+          docker logs ai-trader-engine-leader || true
           exit 1
 
       - name: Run extended smoke test against containers
@@ -292,13 +365,13 @@ jobs:
           API_URL: http://localhost:3000
           ENGINE_URL: http://localhost:3001
           QUALIFY_ENGINE_ISOLATION: "true"
+          ENABLE_LEADER_LOCK: "true"
+          LEADER_LOCK_STANDBY_MODE: "false"
           SECOND_ENGINE_RUNNING: ${{ steps.second_engine.outputs.second_running }}
           SECOND_ENGINE_EXIT_CODE: ${{ steps.second_engine.outputs.second_exit }}
           DEMO_EMAIL: demo@aitrader.in
           DEMO_PASSWORD: Demo@2025
-        run: |
-          bun install --frozen-lockfile --ignore-scripts
-          bun run scripts/smoke-test.ts
+        run: bun run scripts/smoke-test.ts
 
       - name: Measure container resources vs deploy caps
         id: resources
@@ -311,7 +384,35 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Publish exact tested candidate images to GHCR (opt-in only, after all gates pass)
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_candidate == true
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag, push & record GHCR candidate manifest digests (opt-in only)
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_candidate == true
+        run: |
+          OWNER=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')
+          API_TAG="ghcr.io/${OWNER}/ai-trader-api:qualify-${{ github.sha }}"
+          ENG_TAG="ghcr.io/${OWNER}/ai-trader-engine:qualify-${{ github.sha }}"
+          docker tag ai-trader-api:qualify "$API_TAG"
+          docker tag ai-trader-engine:qualify "$ENG_TAG"
+          docker push "$API_TAG"
+          docker push "$ENG_TAG"
+          API_MANIFEST_DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' "$API_TAG")
+          ENG_MANIFEST_DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' "$ENG_TAG")
+          {
+            echo "## Published qualified GHCR candidate digests (${{ github.sha }})"
+            echo ""
+            echo "- API: \`${API_MANIFEST_DIGEST}\`"
+            echo "- Engine: \`${ENG_MANIFEST_DIGEST}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload qualification evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: qualify-${{ github.sha }}-evidence
@@ -319,6 +420,7 @@ jobs:
             ${{ runner.temp }}/trivy-api.json
             ${{ runner.temp }}/trivy-engine.json
             ${{ runner.temp }}/dep-inventory.tgz
+            ${{ runner.temp }}/second-engine.log
           if-no-files-found: warn
           retention-days: 14
 
@@ -326,4 +428,3 @@ jobs:
         if: always()
         run: |
           docker rm -f ai-trader-api-q ai-trader-engine-leader ai-trader-engine-second 2>/dev/null || true
-          docker network rm qualify-net 2>/dev/null || true

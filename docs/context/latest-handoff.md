@@ -14,7 +14,7 @@
 ## What This Session Completed
 1. **Dependency remediation merged (PR #59):** `cfe7594` merged `2027-01-02 04:15 IST`; post-merge CI #281 + engine/api image publish #19 SUCCESS. Removed incompatible `esbuild`/`cross-spawn`/`minimatch`/`@scalar/types` overrides; only `ws@^8.23.4` + `js-yaml@^4.3.3` remain.
 2. **S30-09.01 capability audit** (evidence-backed): full matrix + reusable utilities + verified endpoint/auth/isolation facts at [docs/audits/s30-09/README.md](../audits/s30-09/README.md).
-3. **S30-09.02 proposed workflow (PR #60):** `.github/workflows/container-qualify.yml` (build no-push, id/digest capture, runtime dep inventory, free Trivy scan, isolated smoke on CI Postgres) + extended `scripts/smoke-test.ts` (WS handshake, `/api-docs` probe, engine `/ready` + single-leader fail-fast). PR #60 `10/10` CI PASS, `MERGEABLE` `CLEAN`.
+3. **S30-09.02 proposed workflow (PR #60):** `.github/workflows/container-qualify.yml` (build no-push, id/digest capture, runtime dep inventory, free Trivy scan, isolated smoke on CI Postgres) + extended `scripts/smoke-test.ts` (WS handshake, `/api-docs` probe, engine `/ready` + single-leader fail-fast). PR #60 head `51a82a8` — `10/10` CI PASS, `MERGEABLE` `CLEAN`. P0 review corrections applied (Trivy acceptance enforcement, provenance, /api-docs Caddy policy, leadership proof).
 4. Updated canonical docs: `current-sprint.md`, `risk-register.md`, `execution-log.md`, `PROJECT_STATUS.md` (no `docs/releases.json` deployed-value changes).
 
 ## Next Priorities for the Next Session
